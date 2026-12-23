@@ -539,275 +539,120 @@ export const InitiativeValuePage = () => {
                 runTour={runTour}
             />
 
-            {/* Header / Selectors */}
-            <div className="bg-white dark:bg-[#1E2630] p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 flex flex-col gap-3.5 tour-iv-header">
-                {/* Row 1: Title + Selectors + Actions */}
-                <div className="flex flex-col md:flex-row gap-4 items-end md:items-center justify-between tour-iv-selectors">
-                    <div className="flex flex-col md:flex-row gap-3.5 w-full items-end">
-                        {/* Section Icon + Title (clickable to return to Consolidated Dashboard) */}
+            {/* Header / Selectors — 2-Tier Executive Layout */}
+            <div className="bg-white dark:bg-[#1E2630] p-4 rounded-xl shadow-sm border border-zinc-200/80 dark:border-white/[0.08] flex flex-col gap-3.5 tour-iv-header">
+                {/* Tier 1: Brand + Context Navigation (when selected) + Primary Action Buttons */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    {/* Left: Brand & Back / Initiative Stepper */}
+                    <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                         <div
                             onClick={selectedInitiativeId ? handleClearInitiative : undefined}
                             title={selectedInitiativeId ? 'Clic para volver al Dashboard Consolidado' : undefined}
-                            className={`hidden md:flex items-center gap-3 pr-4 border-r border-gray-200 dark:border-gray-700 mr-1 self-center ${
+                            className={`flex items-center gap-2.5 ${
                                 selectedInitiativeId ? 'cursor-pointer group' : ''
                             }`}
                         >
-                            <div className="p-2.5 bg-indigo-600 rounded-xl shadow-md shadow-indigo-500/20 group-hover:bg-indigo-700 transition-colors">
-                                <Award size={20} className="text-white" />
+                            <div className="p-2 bg-indigo-600 rounded-xl shadow-sm shadow-indigo-500/20 group-hover:bg-indigo-700 transition-colors shrink-0">
+                                <Award size={18} className="text-white" />
                             </div>
-                            <div>
-                                <h2 className="text-sm font-extrabold text-gray-800 dark:text-gray-100 uppercase tracking-wide leading-tight group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                                    Impacto
+                            <div className="leading-tight">
+                                <h2 className="text-sm font-extrabold text-gray-800 dark:text-gray-100 uppercase tracking-wide group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                    Impacto <span className="text-indigo-600 dark:text-indigo-400">&amp; Valor</span>
                                 </h2>
-                                <h2 className="text-sm font-extrabold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide leading-tight">
-                                    & Valor
-                                </h2>
+                                <p className="text-[11px] text-gray-400 dark:text-gray-500 hidden sm:block">
+                                    {selectedInitiative ? 'Detalle de iniciativa · 5 pilares' : `Portafolio consolidado · ${filteredInitiatives.length} iniciativas`}
+                                </p>
                             </div>
                         </div>
 
-                        {/* Area Selector — Combobox con búsqueda */}
-                        <div className="w-48 relative">
-                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Área</label>
-                            <div className="relative flex items-center">
-                                <Search size={13} className="absolute left-2.5 text-gray-400 pointer-events-none" />
-                                <input
-                                    type="text"
-                                    value={areaSearchQuery}
-                                    onChange={(e) => {
-                                        setAreaSearchQuery(e.target.value);
-                                        setIsAreaComboOpen(true);
-                                        if (!e.target.value) { setSelectedArea(''); }
-                                    }}
-                                    onFocus={() => setIsAreaComboOpen(true)}
-                                    onBlur={() => setTimeout(() => setIsAreaComboOpen(false), 150)}
-                                    placeholder="Todas las Áreas..."
-                                    className="w-full pl-8 pr-8 py-2 rounded border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#111827] text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 text-sm"
-                                />
-                                {areaSearchQuery ? (
-                                    <button onClick={handleClearArea} className="absolute right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
-                                        <XIcon size={14} />
-                                    </button>
-                                ) : (
-                                    <ChevronDown size={13} className="absolute right-2.5 text-gray-400 pointer-events-none" />
-                                )}
-                            </div>
-                            {isAreaComboOpen && areaComboOptions.length > 0 && (
-                                <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white dark:bg-[#1E2630] border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl max-h-48 overflow-y-auto">
-                                    <button
-                                        onMouseDown={handleClearArea}
-                                        className="w-full text-left px-3 py-2 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm text-gray-400 italic"
-                                    >Todas las Áreas</button>
-                                    {areaComboOptions.map(area => (
+                        {selectedInitiativeId && (
+                            <>
+                                <div className="h-6 w-px bg-gray-200 dark:bg-gray-700 mx-0.5 hidden sm:block" />
+
+                                <button
+                                    onClick={handleClearInitiative}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 rounded-lg border border-indigo-200 dark:border-indigo-800/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all font-bold text-xs whitespace-nowrap active:scale-[0.98] cursor-pointer"
+                                    title="Regresar al Dashboard Consolidado de los 5 Pilares"
+                                >
+                                    <LayoutGrid size={13} />
+                                    <span>Consolidado</span>
+                                </button>
+
+                                {filteredInitiatives.length > 1 && currentFilteredIndex >= 0 && (
+                                    <div className="flex items-center gap-1">
                                         <button
-                                            key={area}
-                                            onMouseDown={() => handleSelectArea(area)}
-                                            className={`w-full text-left px-3 py-2 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm text-gray-800 dark:text-gray-100 ${selectedArea === area ? 'bg-indigo-50 dark:bg-indigo-900/20 font-semibold' : ''}`}
-                                        >{area}</button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* TransfLead Filter */}
-                        <div className="w-40 pt-[18px]">
-                            <MultiSelectDropdown
-                                label="RESPONSABLE"
-                                options={uniqueTransfLeads}
-                                selectedValues={selectedTransfLead}
-                                onChange={(vals) => {
-                                    setselectedTransfLead(vals);
-                                    setSelectedInitiativeId('');
-                                    setSearchQuery('');
-                                }}
-                            />
-                        </div>
-
-                        {/* Status Filter */}
-                        <div className="w-40 pt-[18px]">
-                            <MultiSelectDropdown
-                                label="ESTATUS"
-                                options={uniqueStatuses}
-                                selectedValues={selectedStatus}
-                                onChange={(vals) => {
-                                    setSelectedStatus(vals);
-                                    setSelectedInitiativeId('');
-                                    setSearchQuery('');
-                                }}
-                            />
-                        </div>
-
-                        {/* Initiative Combobox Search */}
-                        <div className="flex-1 relative">
-                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Iniciativa</label>
-                            <div className="relative">
-                                <div className="relative flex items-center">
-                                    <Search size={15} className="absolute left-2.5 text-gray-400 pointer-events-none" />
-                                    <input
-                                        type="text"
-                                        value={searchQuery}
-                                        onChange={(e) => {
-                                            setSearchQuery(e.target.value);
-                                            setIsComboOpen(true);
-                                            if (!e.target.value) setSelectedInitiativeId('');
-                                        }}
-                                        onFocus={() => setIsComboOpen(true)}
-                                        onBlur={() => setTimeout(() => setIsComboOpen(false), 180)}
-                                        placeholder="Buscar iniciativa..."
-                                        disabled={loading}
-                                        className="w-full pl-8 pr-8 py-2 rounded border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#111827] text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 text-sm disabled:opacity-50"
-                                    />
-                                    {searchQuery ? (
-                                        <button
-                                            onClick={handleClearInitiative}
-                                            title="Limpiar selección y volver al inicio"
-                                            className="absolute right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                                            onClick={() => prevInitiative && handleSelectInitiative(prevInitiative.id, prevInitiative.name)}
+                                            disabled={!prevInitiative}
+                                            title={prevInitiative ? `Anterior: ${prevInitiative.name}` : 'Primera iniciativa'}
+                                            className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                                         >
-                                            <XIcon size={14} />
+                                            <ChevronLeft size={14} />
                                         </button>
-                                    ) : (
-                                        <ChevronDown size={14} className="absolute right-2.5 text-gray-400 pointer-events-none" />
-                                    )}
-                                </div>
-
-                                {/* Dropdown list */}
-                                {isComboOpen && (
-                                    <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white dark:bg-[#1E2630] border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl max-h-64 overflow-y-auto">
-                                        {selectedInitiativeId && (
-                                            <button
-                                                onMouseDown={handleClearInitiative}
-                                                className="w-full text-left px-3 py-2 flex items-center gap-2 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-xs border-b border-indigo-100 dark:border-indigo-900/50 transition-colors"
-                                            >
-                                                <ArrowLeft size={13} />
-                                                <span>Volver al Dashboard Consolidado ({filteredInitiatives.length} iniciativas)</span>
-                                            </button>
-                                        )}
-                                        {comboOptions.length === 0 ? (
-                                            <div className="px-3 py-2 text-xs text-gray-400 italic">Sin resultados</div>
-                                        ) : (
-                                            comboOptions.map(i => {
-                                                const v = allValues[i.id];
-                                                const pillarVals = v ? [
-                                                    v.business_value,
-                                                    getMergedOperationalEfficiencyText(v as unknown as Record<string, string>),
-                                                    v.qualitative_benefit,
-                                                    v.users_reached_detail,
-                                                    v.estimated_savings_detail
-                                                ] : [];
-                                                const completed = v
-                                                    ? pillarVals.filter(isPillarCompleted).length
-                                                    : (pillarSummary[i.id] ?? 0);
-                                                const hasPendingMgmt = v ? pillarVals.some(isPendingDocumentation) : false;
-                                                const isSelected = i.id === selectedInitiativeId;
-                                                const badgeColor =
-                                                    completed === PILLARS.length
-                                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                                                        : completed > 0 || hasPendingMgmt
-                                                        ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-                                                        : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400';
-                                                return (
-                                                    <button
-                                                        key={i.id}
-                                                        onMouseDown={() => handleSelectInitiative(i.id, i.name)}
-                                                        className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors text-sm ${
-                                                            isSelected ? 'bg-indigo-50 dark:bg-indigo-900/20 font-semibold' : ''
-                                                        }`}
-                                                    >
-                                                        <div className="flex flex-col min-w-0">
-                                                            <span className="truncate text-gray-800 dark:text-gray-100">{i.name}</span>
-                                                            {i.area && (
-                                                                <span className="text-xs text-gray-400 truncate">{i.area}</span>
-                                                            )}
-                                                        </div>
-                                                        <div className="flex items-center gap-1.5 flex-shrink-0">
-                                                            <div className="flex gap-0.5">
-                                                                {PILLARS.map((_, idx) => (
-                                                                    <div
-                                                                        key={idx}
-                                                                        className={`w-1.5 h-1.5 rounded-full ${
-                                                                            idx < completed
-                                                                                ? 'bg-indigo-500'
-                                                                                : hasPendingMgmt
-                                                                                ? 'bg-amber-400'
-                                                                                : 'bg-gray-300 dark:bg-gray-600'
-                                                                        }`}
-                                                                    />
-                                                                ))}
-                                                            </div>
-                                                            <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded font-mono tabular-nums ${badgeColor}`}>
-                                                                {hasPendingMgmt && completed === 0 ? 'Pend.' : `${completed}/${PILLARS.length}`}
-                                                            </span>
-                                                        </div>
-                                                    </button>
-                                                );
-                                            })
-                                        )}
+                                        <span className="text-[11px] font-mono tabular-nums text-gray-500 dark:text-gray-400 px-1.5">
+                                            {currentFilteredIndex + 1}/{filteredInitiatives.length}
+                                        </span>
+                                        <button
+                                            onClick={() => nextInitiative && handleSelectInitiative(nextInitiative.id, nextInitiative.name)}
+                                            disabled={!nextInitiative}
+                                            title={nextInitiative ? `Siguiente: ${nextInitiative.name}` : 'Última iniciativa'}
+                                            className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                        >
+                                            <ChevronRight size={14} />
+                                        </button>
                                     </div>
                                 )}
-                            </div>
-                        </div>
+
+                                {/* Completion Badge */}
+                                <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+                                    <div className="flex gap-1">
+                                        {PILLARS.map((p, i) => {
+                                            const completed = isPillarCompleted(valueData[p.key]);
+                                            const isNa = isNAPillar(valueData[p.key]);
+                                            const isPending = isPendingDocumentation(valueData[p.key]);
+                                            return (
+                                                <div
+                                                    key={i}
+                                                    className={`w-2 h-2 rounded-full transition-colors ${
+                                                        completed
+                                                            ? isNa
+                                                                ? 'bg-indigo-400'
+                                                                : 'bg-indigo-500'
+                                                            : isPending
+                                                            ? 'bg-amber-400'
+                                                            : 'bg-gray-300 dark:bg-gray-600'
+                                                    }`}
+                                                    title={`${p.label}: ${
+                                                        completed
+                                                            ? isNa
+                                                                ? 'No Aplica (Documentado)'
+                                                                : 'Completado'
+                                                            : isPending
+                                                            ? 'Documentación pendiente por gerencia'
+                                                            : 'Pendiente'
+                                                    }`}
+                                                />
+                                            );
+                                        })}
+                                    </div>
+                                    <span className="text-[11px] font-bold text-gray-600 dark:text-gray-300 ml-1 font-mono tabular-nums">
+                                        {filledCount}/{PILLARS.length}
+                                    </span>
+                                </div>
+                            </>
+                        )}
                     </div>
 
-                    <div className="flex items-center gap-2.5 flex-shrink-0">
-                        {/* Visible Back to Consolidated Button when an initiative is active */}
-                        {selectedInitiativeId && (
-                            <button
-                                onClick={handleClearInitiative}
-                                className="flex items-center gap-1.5 px-3.5 py-2.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 rounded-lg border border-indigo-200 dark:border-indigo-800/60 shadow-sm hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all font-bold text-xs whitespace-nowrap active:scale-95 cursor-pointer"
-                                title="Regresar al Dashboard Consolidado de los 5 Pilares"
-                            >
-                                <ArrowLeft size={16} />
-                                <span>Inicio / Consolidado</span>
-                            </button>
-                        )}
-
-                        {/* Completion Badge */}
-                        {selectedInitiativeId && (
-                            <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                                <div className="flex gap-0.5">
-                                    {PILLARS.map((p, i) => {
-                                        const completed = isPillarCompleted(valueData[p.key]);
-                                        const isNa = isNAPillar(valueData[p.key]);
-                                        const isPending = isPendingDocumentation(valueData[p.key]);
-                                        return (
-                                            <div
-                                                key={i}
-                                                className={`w-2 h-2 rounded-full transition-colors ${
-                                                    completed
-                                                        ? isNa
-                                                            ? 'bg-indigo-400'
-                                                            : 'bg-indigo-500'
-                                                        : isPending
-                                                        ? 'bg-amber-400'
-                                                        : 'bg-gray-300 dark:bg-gray-600'
-                                                }`}
-                                                title={`${p.label}: ${
-                                                    completed
-                                                        ? isNa
-                                                            ? 'No Aplica (Documentado)'
-                                                            : 'Completado'
-                                                        : isPending
-                                                        ? 'Documentación pendiente por gerencia'
-                                                        : 'Pendiente'
-                                                }`}
-                                            />
-                                        );
-                                    })}
-                                </div>
-                                <span className="text-xs font-medium text-gray-500 dark:text-gray-400 ml-1 font-mono tabular-nums">
-                                    {filledCount}/{PILLARS.length}
-                                </span>
-                            </div>
-                        )}
-
+                    {/* Right: Actions (Export, Preview, Save, Help) */}
+                    <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
                         {/* Unified Export Dropdown (Consolidated & Individual) */}
                         <div className="relative">
                             <button
                                 onClick={() => setShowExportMenu(prev => !prev)}
                                 onBlur={() => setTimeout(() => setShowExportMenu(false), 200)}
-                                className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-[#1E2630] text-emerald-600 dark:text-emerald-400 rounded-lg border border-emerald-200 dark:border-emerald-900/50 shadow-sm hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all font-bold text-xs whitespace-nowrap active:scale-95"
+                                className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#1E2630] text-emerald-600 dark:text-emerald-400 rounded-lg border border-emerald-200 dark:border-emerald-900/50 shadow-sm hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all font-bold text-xs whitespace-nowrap active:scale-[0.98] cursor-pointer"
                                 title={selectedInitiativeId ? 'Exportar Ficha de Iniciativa' : 'Exportar Reporte Consolidado'}
                             >
-                                <FileDown size={18} />
+                                <FileDown size={16} />
                                 <span>Exportar</span>
                                 <ChevronDown size={13} className={`transition-transform duration-200 ${showExportMenu ? 'rotate-180' : ''}`} />
                             </button>
@@ -876,19 +721,7 @@ export const InitiativeValuePage = () => {
                             )}
                         </div>
 
-                        {/* Help Button */}
-                        <button
-                            onClick={() => {
-                                localStorage.removeItem(`impactValueTourCompleted_${user?.role || 'user'}`);
-                                setRunTour(true);
-                            }}
-                            className="p-2 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                            title="Repetir recorrido"
-                        >
-                            <HelpCircle size={22} />
-                        </button>
-
-                        {/* Preview Button (Always available: opens selected initiative or first documented initiative) */}
+                        {/* Preview Button */}
                         {filteredInitiatives.length > 0 && (
                             <button
                                 onClick={() => {
@@ -904,10 +737,10 @@ export const InitiativeValuePage = () => {
                                     }
                                     setShowPresentation(true);
                                 }}
-                                className="flex items-center space-x-2 px-4 py-2.5 bg-white dark:bg-[#1E2630] text-indigo-600 dark:text-indigo-400 rounded-lg border border-indigo-200 dark:border-indigo-900/50 shadow-sm hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all font-bold text-xs whitespace-nowrap active:scale-95 cursor-pointer"
+                                className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#1E2630] text-indigo-600 dark:text-indigo-400 rounded-lg border border-indigo-200 dark:border-indigo-900/50 shadow-sm hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all font-bold text-xs whitespace-nowrap active:scale-[0.98] cursor-pointer"
                                 title="Abrir Presentación Ejecutiva de Impacto & Valor"
                             >
-                                <Presentation size={18} />
+                                <Presentation size={16} />
                                 <span>Vista Previa</span>
                             </button>
                         )}
@@ -917,12 +750,213 @@ export const InitiativeValuePage = () => {
                             <button
                                 onClick={handleSave}
                                 disabled={saving || !selectedInitiativeId}
-                                className="tour-iv-save flex items-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-[#E10600] to-red-800 hover:from-red-600 hover:to-red-900 text-white rounded-lg shadow-md hover:shadow-lg transition-all disabled:opacity-50 h-fit whitespace-nowrap transform hover:-translate-y-0.5 active:translate-y-0"
+                                className="tour-iv-save flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-[#E10600] to-red-800 hover:from-red-600 hover:to-red-900 text-white rounded-lg shadow-sm hover:shadow-md transition-all disabled:opacity-45 font-bold text-xs whitespace-nowrap active:scale-[0.98] cursor-pointer"
                             >
-                                <Save size={18} />
+                                <Save size={16} />
                                 <span>{saving ? 'Guardando...' : 'Guardar'}</span>
                             </button>
                         )}
+
+                        {/* Help Button */}
+                        <button
+                            onClick={() => {
+                                localStorage.removeItem(`impactValueTourCompleted_${user?.role || 'user'}`);
+                                setRunTour(true);
+                            }}
+                            className="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+                            title="Repetir recorrido"
+                        >
+                            <HelpCircle size={19} />
+                        </button>
+                    </div>
+                </div>
+
+                {/* Tier 2: Dedicated Full-Width Search & Filters Grid (12 Columns — Generous Width for Initiative Search) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end pt-3 border-t border-zinc-100 dark:border-white/[0.06] tour-iv-selectors">
+                    {/* Initiative Combobox Search — Wide & Primary (5/12 cols on desktop) */}
+                    <div className="sm:col-span-2 lg:col-span-5 space-y-1 relative">
+                        <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            Iniciativa
+                        </label>
+                        <div className="relative">
+                            <div className="relative flex items-center">
+                                <Search size={15} className="absolute left-3 text-gray-400 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={(e) => {
+                                        setSearchQuery(e.target.value);
+                                        setIsComboOpen(true);
+                                        if (!e.target.value) setSelectedInitiativeId('');
+                                    }}
+                                    onFocus={() => setIsComboOpen(true)}
+                                    onBlur={() => setTimeout(() => setIsComboOpen(false), 180)}
+                                    placeholder="Buscar o seleccionar iniciativa..."
+                                    disabled={loading}
+                                    title={searchQuery || 'Buscar iniciativa'}
+                                    className="w-full pl-9 pr-8 py-2 rounded-md border border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-primary)] focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-medium disabled:opacity-50 outline-none transition-all"
+                                />
+                                {searchQuery ? (
+                                    <button
+                                        onClick={handleClearInitiative}
+                                        title="Limpiar selección y volver al consolidado"
+                                        className="absolute right-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+                                    >
+                                        <XIcon size={14} />
+                                    </button>
+                                ) : (
+                                    <ChevronDown size={14} className="absolute right-2.5 text-gray-400 pointer-events-none" />
+                                )}
+                            </div>
+
+                            {/* Dropdown list */}
+                            {isComboOpen && (
+                                <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white dark:bg-[#1E2630] border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl max-h-72 overflow-y-auto custom-scrollbar">
+                                    {selectedInitiativeId && (
+                                        <button
+                                            onMouseDown={handleClearInitiative}
+                                            className="w-full text-left px-3 py-2 flex items-center gap-2 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-xs border-b border-indigo-100 dark:border-indigo-900/50 transition-colors"
+                                        >
+                                            <ArrowLeft size={13} />
+                                            <span>Volver al Dashboard Consolidado ({filteredInitiatives.length} iniciativas)</span>
+                                        </button>
+                                    )}
+                                    {comboOptions.length === 0 ? (
+                                        <div className="px-3 py-2 text-xs text-gray-400 italic">Sin resultados</div>
+                                    ) : (
+                                        comboOptions.map(i => {
+                                            const v = allValues[i.id];
+                                            const pillarVals = v ? [
+                                                v.business_value,
+                                                getMergedOperationalEfficiencyText(v as unknown as Record<string, string>),
+                                                v.qualitative_benefit,
+                                                v.users_reached_detail,
+                                                v.estimated_savings_detail
+                                            ] : [];
+                                            const completed = v
+                                                ? pillarVals.filter(isPillarCompleted).length
+                                                : (pillarSummary[i.id] ?? 0);
+                                            const hasPendingMgmt = v ? pillarVals.some(isPendingDocumentation) : false;
+                                            const isSelected = i.id === selectedInitiativeId;
+                                            const badgeColor =
+                                                completed === PILLARS.length
+                                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                                    : completed > 0 || hasPendingMgmt
+                                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                                    : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400';
+                                            return (
+                                                <button
+                                                    key={i.id}
+                                                    onMouseDown={() => handleSelectInitiative(i.id, i.name)}
+                                                    className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors text-sm ${
+                                                        isSelected ? 'bg-indigo-50 dark:bg-indigo-900/20 font-semibold' : ''
+                                                    }`}
+                                                >
+                                                    <div className="flex flex-col min-w-0">
+                                                        <span className="truncate text-gray-800 dark:text-gray-100">{i.name}</span>
+                                                        {i.area && (
+                                                            <span className="text-xs text-gray-400 truncate">{i.area}</span>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                        <div className="flex gap-0.5">
+                                                            {PILLARS.map((_, idx) => (
+                                                                <div
+                                                                    key={idx}
+                                                                    className={`w-1.5 h-1.5 rounded-full ${
+                                                                        idx < completed
+                                                                            ? 'bg-indigo-500'
+                                                                            : hasPendingMgmt
+                                                                            ? 'bg-amber-400'
+                                                                            : 'bg-gray-300 dark:bg-gray-600'
+                                                                    }`}
+                                                                />
+                                                            ))}
+                                                        </div>
+                                                        <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded font-mono tabular-nums ${badgeColor}`}>
+                                                            {hasPendingMgmt && completed === 0 ? 'Pend.' : `${completed}/${PILLARS.length}`}
+                                                        </span>
+                                                    </div>
+                                                </button>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Area Selector — 3/12 cols */}
+                    <div className="lg:col-span-3 space-y-1 relative">
+                        <label className="block text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            Área
+                        </label>
+                        <div className="relative flex items-center">
+                            <Search size={13} className="absolute left-2.5 text-gray-400 pointer-events-none" />
+                            <input
+                                type="text"
+                                value={areaSearchQuery}
+                                onChange={(e) => {
+                                    setAreaSearchQuery(e.target.value);
+                                    setIsAreaComboOpen(true);
+                                    if (!e.target.value) { setSelectedArea(''); }
+                                }}
+                                onFocus={() => setIsAreaComboOpen(true)}
+                                onBlur={() => setTimeout(() => setIsAreaComboOpen(false), 150)}
+                                placeholder="Todas las Áreas..."
+                                className="w-full pl-8 pr-8 py-2 rounded-md border border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-primary)] focus:ring-2 focus:ring-indigo-500 text-sm outline-none transition-all"
+                            />
+                            {areaSearchQuery ? (
+                                <button onClick={handleClearArea} className="absolute right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer">
+                                    <XIcon size={14} />
+                                </button>
+                            ) : (
+                                <ChevronDown size={13} className="absolute right-2.5 text-gray-400 pointer-events-none" />
+                            )}
+                        </div>
+                        {isAreaComboOpen && areaComboOptions.length > 0 && (
+                            <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white dark:bg-[#1E2630] border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl max-h-48 overflow-y-auto custom-scrollbar">
+                                <button
+                                    onMouseDown={handleClearArea}
+                                    className="w-full text-left px-3 py-2 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm text-gray-400 italic"
+                                >Todas las Áreas</button>
+                                {areaComboOptions.map(area => (
+                                    <button
+                                        key={area}
+                                        onMouseDown={() => handleSelectArea(area)}
+                                        className={`w-full text-left px-3 py-2 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm text-gray-800 dark:text-gray-100 ${selectedArea === area ? 'bg-indigo-50 dark:bg-indigo-900/20 font-semibold' : ''}`}
+                                    >{area}</button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* TransfLead Filter — 2/12 cols */}
+                    <div className="lg:col-span-2">
+                        <MultiSelectDropdown
+                            label="RESPONSABLE"
+                            options={uniqueTransfLeads}
+                            selectedValues={selectedTransfLead}
+                            onChange={(vals) => {
+                                setselectedTransfLead(vals);
+                                setSelectedInitiativeId('');
+                                setSearchQuery('');
+                            }}
+                        />
+                    </div>
+
+                    {/* Status Filter — 2/12 cols */}
+                    <div className="lg:col-span-2">
+                        <MultiSelectDropdown
+                            label="ESTATUS"
+                            options={uniqueStatuses}
+                            selectedValues={selectedStatus}
+                            onChange={(vals) => {
+                                setSelectedStatus(vals);
+                                setSelectedInitiativeId('');
+                                setSearchQuery('');
+                            }}
+                        />
                     </div>
                 </div>
 
@@ -955,80 +989,42 @@ export const InitiativeValuePage = () => {
                     />
                 )}
 
-                {/* Row 2: Navigation Bar + Metadata Badges when an Initiative is Selected */}
+                {/* Tier 3: Clean Metadata Strip when an Initiative is Selected */}
                 {selectedInitiative && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-gray-100 dark:border-gray-700/80">
-                        <div className="flex flex-wrap items-center gap-3">
-                            {/* Back to Dashboard + Prev/Next Initiative Navigation */}
-                            <div className="flex items-center gap-1.5 pr-2 border-r border-gray-200 dark:border-gray-700">
-                                <button
-                                    onClick={handleClearInitiative}
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-gray-100 hover:bg-indigo-50 dark:bg-gray-800 dark:hover:bg-indigo-900/40 text-gray-700 hover:text-indigo-600 dark:text-gray-200 dark:hover:text-indigo-300 transition-colors cursor-pointer"
-                                    title="Volver a la vista general de los 5 pilares"
-                                >
-                                    <LayoutGrid size={13} />
-                                    <span>Volver al Consolidado</span>
-                                </button>
-
-                                {filteredInitiatives.length > 1 && currentFilteredIndex >= 0 && (
-                                    <div className="flex items-center gap-1 ml-1">
-                                        <button
-                                            onClick={() => prevInitiative && handleSelectInitiative(prevInitiative.id, prevInitiative.name)}
-                                            disabled={!prevInitiative}
-                                            title={prevInitiative ? `Anterior: ${prevInitiative.name}` : 'Primera iniciativa'}
-                                            className="p-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                        >
-                                            <ChevronLeft size={14} />
-                                        </button>
-                                        <span className="text-[11px] font-mono tabular-nums text-gray-500 dark:text-gray-400 px-1">
-                                            {currentFilteredIndex + 1}/{filteredInitiatives.length}
-                                        </span>
-                                        <button
-                                            onClick={() => nextInitiative && handleSelectInitiative(nextInitiative.id, nextInitiative.name)}
-                                            disabled={!nextInitiative}
-                                            title={nextInitiative ? `Siguiente: ${nextInitiative.name}` : 'Última iniciativa'}
-                                            className="p-1 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                        >
-                                            <ChevronRight size={14} />
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${getStatusColor(selectedInitiative.status)}`}>
-                                {selectedInitiative.status === 'En espera' ? 'On Hold' : selectedInitiative.status || 'Sin Estatus'}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                                <span className="font-bold">Resp. Transformación:</span>
-                                <span className="text-gray-700 dark:text-gray-200">{selectedInitiative.transformation_lead || 'N/A'}</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                                <span className="font-bold">Área:</span>
-                                <span className="text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">
-                                    {selectedInitiative.area}
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                                <span className="font-bold">Tecnología:</span>
-                                <span className="text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">
-                                    {selectedInitiative.technologies && selectedInitiative.technologies.length > 0
-                                        ? selectedInitiative.technologies.join(', ')
-                                        : 'N/A'}
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                                <span className="font-bold">Progreso:</span>
-                                <div className="flex items-center gap-1">
-                                    <div className="w-16 h-2 bg-gray-200 rounded-full overflow-hidden">
-                                        <div
-                                            className="h-full bg-indigo-600 rounded-full transition-all duration-500"
-                                            style={{ width: `${selectedInitiative.progress || 0}%` }}
-                                        />
-                                    </div>
-                                    <span className="text-gray-700 dark:text-gray-200 font-medium font-mono tabular-nums">
-                                        {selectedInitiative.progress || 0}%
-                                    </span>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2.5 border-t border-zinc-100 dark:border-white/[0.06]">
+                        <div className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide ${getStatusColor(selectedInitiative.status)}`}>
+                            {selectedInitiative.status === 'En espera' ? 'On Hold' : selectedInitiative.status || 'Sin Estatus'}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                            <span className="font-semibold">Resp. Transformación:</span>
+                            <span className="text-gray-800 dark:text-gray-200 font-medium">{selectedInitiative.transformation_lead || 'N/A'}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                            <span className="font-semibold">Área:</span>
+                            <span className="text-gray-800 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded font-medium">
+                                {selectedInitiative.area}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                            <span className="font-semibold">Tecnología:</span>
+                            <span className="text-gray-800 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded font-medium">
+                                {selectedInitiative.technologies && selectedInitiative.technologies.length > 0
+                                    ? selectedInitiative.technologies.join(', ')
+                                    : 'N/A'}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 sm:ml-auto">
+                            <span className="font-semibold">Progreso:</span>
+                            <div className="flex items-center gap-1.5">
+                                <div className="w-20 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                                    <div
+                                        className="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full transition-all duration-500"
+                                        style={{ width: `${selectedInitiative.progress || 0}%` }}
+                                    />
                                 </div>
+                                <span className="text-gray-800 dark:text-gray-200 font-bold font-mono tabular-nums">
+                                    {selectedInitiative.progress || 0}%
+                                </span>
                             </div>
                         </div>
                     </div>
