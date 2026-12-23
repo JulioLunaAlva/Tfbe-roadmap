@@ -99,29 +99,33 @@ const KPICard = ({
     );
 };
 
-export const RoadmapKPIs = () => {
+export const RoadmapKPIs = ({ refreshTrigger = 0 }: { refreshTrigger?: number }) => {
     const { token } = useAuth();
     const { year } = useYear();
-    // ✅ FIX: Subscribe to the active workspace so KPIs re-fetch on area change
     const { areaQueryParam, activeArea } = useArea();
     const [data, setData] = useState<KPIData | null>(null);
     const [loading, setLoading] = useState(true);
 
-    // ✅ FIX: Include areaQueryParam in the dependency array AND in the fetch URL.
-    // Previously the effect only depended on [token, year], so switching workspaces
-    // (which changes areaQueryParam / activeArea.id) never triggered a re-fetch.
     useEffect(() => {
         if (!token) return;
+        let cancelled = false;
         setLoading(true);
-        // Pass business_area_id as a query param so the backend can filter accordingly
         fetch(`${API_URL}/api/kpi-summary?year=${year}${areaQueryParam}`, {
             headers: { Authorization: `Bearer ${token}` }
         })
             .then(res => res.json())
-            .then(d => { setData(d); setLoading(false); })
-            .catch(err => { console.error(err); setLoading(false); });
-    // activeArea?.id triggers re-fetch when workspace switches, even if year stays the same
-    }, [token, year, areaQueryParam, activeArea?.id]);
+            .then(d => {
+                if (!cancelled) {
+                    setData(d);
+                    setLoading(false);
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                if (!cancelled) setLoading(false);
+            });
+        return () => { cancelled = true; };
+    }, [token, year, areaQueryParam, activeArea?.id, refreshTrigger]);
 
     // Build cards only when data changes — avoids unnecessary re-renders
     const cards = useMemo(() => {

@@ -74,14 +74,20 @@ export const RisksPage = () => {
 
     useEffect(() => {
         if (!token) return;
+        let cancelled = false;
+        setLoading(true);
         Promise.all([
-            fetch(`${API_URL}/api/risks?year=${year}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
+            fetch(`${API_URL}/api/risks?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
             fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
         ]).then(([risksData, initsData]) => {
+            if (cancelled) return;
             setRisks(Array.isArray(risksData) ? risksData : []);
             setInitiatives(Array.isArray(initsData) ? initsData : []);
             setLoading(false);
-        }).catch(() => setLoading(false));
+        }).catch(() => {
+            if (!cancelled) setLoading(false);
+        });
+        return () => { cancelled = true; };
     }, [token, year, areaQueryParam]);
 
     const filtered = useMemo(() => {
@@ -129,7 +135,7 @@ export const RisksPage = () => {
             });
             if (res.ok) {
                 // Refresh
-                const risksRes = await fetch(`${API_URL}/api/risks?year=${year}`, { headers: { Authorization: `Bearer ${token}` } });
+                const risksRes = await fetch(`${API_URL}/api/risks?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } });
                 setRisks(await risksRes.json());
                 setShowForm(false);
             }

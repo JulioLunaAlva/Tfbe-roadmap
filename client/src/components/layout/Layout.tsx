@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { useYear } from '../../context/YearContext';
+import { useYear, AVAILABLE_YEARS } from '../../context/YearContext';
+import { useArea } from '../../context/AreaContext';
 import { LayoutDashboard, ListTodo, LogOut, Upload, ChevronLeft, ChevronRight, Sun, Moon, MonitorPlay, MonitorOff, FileText, LifeBuoy, Key, Award, Calendar, CalendarDays, BarChart3, ShieldAlert, KanbanSquare, CheckSquare, Users, Lock, Brain, Network, Building2, Presentation, UserCircle } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ActivityFeed } from '../activity/ActivityFeed';
@@ -16,6 +17,7 @@ export const Layout = () => {
     const location = useLocation();
     const { theme, toggleTheme, isSidebarOpen, toggleSidebar, isPresentationMode, togglePresentationMode } = useTheme();
     const { year, setYear } = useYear();
+    const { activeArea, isLoadingAreas } = useArea();
     const [showChangePassword, setShowChangePassword] = useState(false);
     const [showProfileModal, setShowProfileModal] = useState(false);
 
@@ -241,10 +243,7 @@ export const Layout = () => {
                                 onChange={(e) => setYear(Number(e.target.value))}
                                 className="bg-transparent text-sm font-bold text-[var(--text-primary)] outline-none cursor-pointer"
                             >
-                                {Array.from(
-                                    { length: new Date().getFullYear() + 3 - 2024 + 1 },
-                                    (_, i) => 2024 + i
-                                ).map(y => (
+                                {AVAILABLE_YEARS.map(y => (
                                     <option key={y} value={y} className="text-gray-900 bg-white dark:bg-zinc-800 dark:text-gray-100">
                                         {y}
                                     </option>
@@ -303,9 +302,18 @@ export const Layout = () => {
                 {/* Page Content - Full Scrolling Area */}
                 <div className="flex-1 relative overflow-hidden isolate">
                     <main id="main-content" className="absolute inset-0 overflow-y-scroll overflow-x-auto p-4 md:p-6 custom-scrollbar">
-                        <div className="min-h-full w-full">
-                            <Outlet />
-                        </div>
+                        {isLoadingAreas ? (
+                            <div className="flex items-center justify-center h-full">
+                                <div className="flex flex-col items-center gap-3">
+                                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#E10600]" />
+                                    <p className="text-xs text-[var(--text-tertiary)]">Cargando espacio de trabajo...</p>
+                                </div>
+                            </div>
+                        ) : (
+                            <div key={`${year}-${activeArea?.id || 'global'}`} className="min-h-full w-full">
+                                <Outlet />
+                            </div>
+                        )}
                     </main>
                 </div>
             </div>

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useArea } from '../../context/AreaContext';
+import { useYear, AVAILABLE_YEARS } from '../../context/YearContext';
 import API_URL from '../../config/api';
 
 interface Props {
@@ -32,6 +33,7 @@ interface InitiativeForm {
 export const CreateInitiativeModal: React.FC<Props> = ({ onClose, onSave }) => {
     const { token } = useAuth();
     const { activeArea } = useArea();
+    const { year: activeYear } = useYear();
     const [loading, setLoading] = useState(false);
 
     // Form State
@@ -43,7 +45,7 @@ export const CreateInitiativeModal: React.FC<Props> = ({ onClose, onSave }) => {
         complexity: 'Media',
         is_top_priority: false,
         is_key_initiative: false,
-        year: new Date().getFullYear(),
+        year: activeYear,
         notes: '',
         technologies: [] as string[],
         status: 'On Hold',
@@ -54,6 +56,10 @@ export const CreateInitiativeModal: React.FC<Props> = ({ onClose, onSave }) => {
         developer_owner: [] as string[],
         methodology_type: 'Hibrida',
     });
+
+    useEffect(() => {
+        setFormData(prev => ({ ...prev, year: activeYear }));
+    }, [activeYear]);
 
     const [techInput, setTechInput] = useState('');
     const [devInput, setDevInput] = useState('');
@@ -137,7 +143,8 @@ export const CreateInitiativeModal: React.FC<Props> = ({ onClose, onSave }) => {
         try {
             const payload = { 
                 ...formData,
-                area: activeArea?.name || formData.area,
+                year: Number(formData.year) || activeYear,
+                area: formData.area.trim() || activeArea?.name || '',
                 business_area_id: activeArea?.id
             };
 
@@ -168,7 +175,12 @@ export const CreateInitiativeModal: React.FC<Props> = ({ onClose, onSave }) => {
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" >
             <div className="bg-white dark:bg-[#1E2630] rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto transition-colors">
                 <div className="flex justify-between items-center p-6 border-b border-gray-100 dark:border-gray-700">
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Nueva Iniciativa</h2>
+                    <div>
+                        <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Nueva Iniciativa</h2>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            Espacio: <span className="font-semibold text-indigo-600 dark:text-indigo-400">{activeArea?.name || 'Global'}</span> · Año: <span className="font-semibold">{formData.year}</span>
+                        </p>
+                    </div>
                     <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-200">
                         <X size={24} />
                     </button>
@@ -373,13 +385,16 @@ export const CreateInitiativeModal: React.FC<Props> = ({ onClose, onSave }) => {
                         {/* Year */}
                         <div>
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Año</label>
-                            <input
-                                type="number"
+                            <select
                                 required
                                 className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 border p-2 bg-white dark:bg-[#2A3441] text-gray-900 dark:text-white"
                                 value={formData.year}
-                                onChange={e => setFormData({ ...formData, year: parseInt(e.target.value) })}
-                            />
+                                onChange={e => setFormData({ ...formData, year: parseInt(e.target.value, 10) })}
+                            >
+                                {AVAILABLE_YEARS.map(y => (
+                                    <option key={y} value={y}>{y}</option>
+                                ))}
+                            </select>
                         </div>
 
                         {/* Start Date */}

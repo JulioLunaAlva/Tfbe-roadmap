@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { query } from '../db';
 import { authenticateToken } from '../middleware';
-import { areaScope, checkChildAccess, checkInitiativeAccess } from '../access';
+import { areaScope, canAccessArea, checkChildAccess, checkInitiativeAccess } from '../access';
 import { isUuid, requireUuidParams, uuid } from '../validation';
 
 const router = Router();
@@ -19,8 +19,9 @@ const updateSchema = z.object(riskFields);
 
 // GET /api/risks - List risks visible to the user
 router.get('/', authenticateToken, async (req: Request, res: Response) => {
-    const { year, initiative_id } = req.query;
+    const { year, initiative_id, business_area_id } = req.query;
     if (initiative_id !== undefined && !isUuid(initiative_id)) return res.status(400).json({ error: 'Invalid initiative_id' });
+    if (business_area_id !== undefined && business_area_id !== '' && !isUuid(business_area_id)) return res.status(400).json({ error: 'Invalid business_area_id' });
     if (year !== undefined && !/^\d{4}$/.test(String(year))) return res.status(400).json({ error: 'Invalid year' });
 
     try {
@@ -34,6 +35,13 @@ router.get('/', authenticateToken, async (req: Request, res: Response) => {
         if (year) {
             params.push(Number(year));
             whereConditions.push(`i.year = $${params.length}`);
+        }
+        if (business_area_id) {
+            if (!(await canAccessArea((req as any).user, String(business_area_id)))) {
+                return res.json([]);
+            }
+            params.push(business_area_id);
+            whereConditions.push(`i.business_area_id = $${params.length}`);
         }
         const scope = await areaScope((req as any).user, 'i.business_area_id', params);
         if (scope) whereConditions.push(scope);

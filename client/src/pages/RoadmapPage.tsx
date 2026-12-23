@@ -10,6 +10,8 @@ import type { Step } from 'react-joyride';
 export const RoadmapPage = () => {
     const { user } = useAuth();
     const [runTour, setRunTour] = useState<boolean | undefined>(undefined);
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
+    const triggerRefresh = () => setRefreshTrigger(prev => prev + 1);
 
     const isAdminOrEditor = user?.role === 'admin' || user?.role === 'editor';
 
@@ -74,15 +76,15 @@ export const RoadmapPage = () => {
             />
 
             <div className="tour-roadmap-kpis">
-                <RoadmapKPIs />
+                <RoadmapKPIs refreshTrigger={refreshTrigger} />
             </div>
 
             <div className="tour-roadmap-summary">
-                <RoadmapSummary />
+                <RoadmapSummary refreshTrigger={refreshTrigger} />
             </div>
             
             <div className="tour-roadmap-table">
-                <RoadmapTable />
+                <RoadmapTable onDataChange={triggerRefresh} />
             </div>
         </div>
     );

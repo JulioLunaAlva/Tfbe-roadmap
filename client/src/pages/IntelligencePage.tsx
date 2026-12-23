@@ -70,23 +70,32 @@ export const IntelligencePage = () => {
     const [generatedAt, setGeneratedAt] = useState<string | null>(null);
     const [expandedSection, setExpandedSection] = useState<string | null>('criticos');
 
-    // Load initiatives on mount
+    // Load initiatives on mount / year / workspace change
     useEffect(() => {
         if (!token) return;
+        let cancelled = false;
+        setLoadingInitiatives(true);
+        setSummary(null);
+        setStats(null);
+        setGeneratedAt(null);
         fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } })
             .then(r => r.json())
             .then(data => {
+                if (cancelled) return;
                 setInitiatives(Array.isArray(data) ? data : []);
                 setLoadingInitiatives(false);
             })
-            .catch(() => setLoadingInitiatives(false));
-    }, [token, year]);
+            .catch(() => {
+                if (!cancelled) setLoadingInitiatives(false);
+            });
+        return () => { cancelled = true; };
+    }, [token, year, areaQueryParam]);
 
     const fetchPortfolioSummary = async () => {
         setLoadingSummary(true);
         setSummaryError(null);
         try {
-            const res = await fetch(`${API_URL}/api/ai/portfolio-summary?year=${year}`, {
+            const res = await fetch(`${API_URL}/api/ai/portfolio-summary?year=${year}${areaQueryParam}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             if (!res.ok) throw new Error('Error al generar resumen');

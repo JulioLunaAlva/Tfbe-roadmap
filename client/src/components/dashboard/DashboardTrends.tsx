@@ -3,6 +3,7 @@ import { ComposedChart, Area, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Respons
 import { TrendingUp, Sparkles, AlertCircle, Search, List } from 'lucide-react';
 import { clsx } from 'clsx';
 import { InitiativeListModal } from './InitiativeListModal';
+import { useYear } from '../../context/YearContext';
 
 interface Initiative {
     id: string;
@@ -20,16 +21,17 @@ interface TrendsProps {
 }
 
 export const DashboardTrends = ({ initiatives }: TrendsProps) => {
+    const { year: selectedYear } = useYear();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [modalTitle, setModalTitle] = useState('');
     const [modalInitiatives, setModalInitiatives] = useState<Initiative[]>([]);
 
     const generateMonthlyData = () => {
-        const currentYear = new Date().getFullYear();
         const months = [
             'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
             'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
         ];
+        const yearStart = new Date(selectedYear, 0, 1);
 
         let runningCreated = 0;
         let runningCompleted = 0;
@@ -37,12 +39,14 @@ export const DashboardTrends = ({ initiatives }: TrendsProps) => {
         const accumulatedCompleted: Initiative[] = [];
 
         return months.map((month, index) => {
-            const monthStart = new Date(currentYear, index, 1);
-            const monthEnd = new Date(currentYear, index + 1, 0);
+            const monthStart = new Date(selectedYear, index, 1);
+            const monthEnd = new Date(selectedYear, index + 1, 0, 23, 59, 59, 999);
 
             const monthCreatedInits = initiatives.filter(i => {
-                if (!i.created_at) return false;
+                if (!i.created_at) return index === 0;
                 const createdDate = new Date(i.created_at);
+                // Initiatives planned in advance (e.g. created in Dec 2026 for the 2027 portfolio) count from Jan of selectedYear
+                if (index === 0 && createdDate < yearStart) return true;
                 return createdDate >= monthStart && createdDate <= monthEnd;
             });
 

@@ -9,19 +9,28 @@ const router = Router();
 
 const milestoneSchema = z.object({
     initiative_id: uuid,
-    type: z.enum(['flag', 'star', 'check', 'start', 'end']),
+    type: z.enum(['flag', 'star', 'check', 'hold', 'start', 'end']),
     year: z.coerce.number().int().min(2000).max(2100),
     week_number: z.coerce.number().int().min(1).max(53),
     description: z.string().max(2000).nullish(),
 });
 
-// GET /api/milestones/:initiativeId
+// GET /api/milestones/:initiativeId?year=XXXX
 router.get('/:initiativeId', authenticateToken, requireInitiativeAccess('initiativeId'), async (req: Request, res: Response) => {
+    const { year } = req.query;
+    if (year !== undefined && year !== '' && !/^\d{4}$/.test(String(year))) {
+        res.status(400).json({ error: 'Invalid year' });
+        return;
+    }
     try {
-        const result = await query(
-            'SELECT * FROM initiative_milestones WHERE initiative_id = $1 ORDER BY date, week_number',
-            [req.params.initiativeId]
-        );
+        const params: any[] = [req.params.initiativeId];
+        let sql = 'SELECT * FROM initiative_milestones WHERE initiative_id = $1';
+        if (year) {
+            params.push(Number(year));
+            sql += ` AND year = $${params.length}`;
+        }
+        sql += ' ORDER BY date, week_number';
+        const result = await query(sql, params);
         res.json(result.rows);
     } catch (err) {
         console.error('[milestones] fetch failed:', (err as Error).message);
@@ -53,6 +62,29 @@ router.post('/', authenticateToken, requireRole('editor'), async (req: Request, 
     } catch (err) {
         console.error('[milestones] create failed:', (err as Error).message);
         res.status(500).json({ error: 'Failed to create milestone' });
+    }
+});
+
+// PATCH /api/milestones/:id - Move milestone week
+router.patch('/:id', authenticateToken, requireRole('editor'), requireUuidParams('id'), async (req: Request, res: Response) => {
+    const parsed = z.object({ week_number: z.coerce.number().int().min(1).max(53) }).safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid week_number' });
+        return;
+    }
+    try {
+        if ((await checkChildAccess((req as any).user, 'milestone', req.params.id)) !== 'allowed') {
+            res.status(404).json({ error: 'Not found' });
+            return;
+        }
+        const result = await query(
+            'UPDATE initiative_milestones SET week_number = $1 WHERE id = $2 RETURNING *',
+            [parsed.data.week_number, req.params.id]
+        );
+        res.json(result.rows[0]);
+    } catch (err) {
+        console.error('[milestones] update failed:', (err as Error).message);
+        res.status(500).json({ error: 'Failed to update milestone' });
     }
 });
 

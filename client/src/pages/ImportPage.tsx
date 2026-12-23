@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useYear } from '../context/YearContext';
+import { useArea } from '../context/AreaContext';
 import { Upload, FileSpreadsheet, CheckCircle, AlertCircle } from 'lucide-react';
 import API_URL from '../config/api';
 
 export const ImportPage = () => {
     const { token } = useAuth();
+    const { year } = useYear();
+    const { activeArea } = useArea();
     const [file, setFile] = useState<File | null>(null);
     const [uploading, setUploading] = useState(false);
     const [result, setResult] = useState<{ message: string, count?: number } | null>(null);
@@ -25,6 +29,10 @@ export const ImportPage = () => {
 
         const formData = new FormData();
         formData.append('file', file);
+        formData.append('year', String(year));
+        if (activeArea?.id) {
+            formData.append('business_area_id', activeArea.id);
+        }
 
         try {
             const res = await fetch(`${API_URL}/api/import`, {
@@ -50,7 +58,12 @@ export const ImportPage = () => {
         <div className="max-w-2xl mx-auto space-y-8">
             <div>
                 <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Importar Iniciativas</h2>
-                <p className="text-gray-500 dark:text-gray-400">Sube el archivo CSV/Excel para actualizar o crear iniciativas masivamente.</p>
+                <p className="text-gray-500 dark:text-gray-400">
+                    Sube el archivo CSV/Excel para actualizar o crear iniciativas masivamente.
+                </p>
+                <p className="mt-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/50 rounded-lg px-3 py-2 inline-block">
+                    Destino actual: Espacio <strong>{activeArea?.name || 'Global'}</strong> · Año por defecto <strong>{year}</strong> (si la fila no especifica columna Año)
+                </p>
                 <div className="mt-4">
                     <a
                         href="/plantilla_carga_masiva.csv"

@@ -420,14 +420,14 @@ const SortableInitiativeRow = ({
     );
 };
 
-export const RoadmapTable = () => {
+export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) => {
     const { user, token } = useAuth();
     const { isPresentationMode } = useTheme();
     const [initiatives, setInitiatives] = useState<Initiative[]>([]);
     const [progressMap, setProgressMap] = useState<Record<string, Progress>>({});
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     const { year } = useYear();
-    const { areaQueryParam } = useArea();
+    const { areaQueryParam, activeArea } = useArea();
     const [loading, setLoading] = useState(true);
 
     // Milestones State
@@ -488,42 +488,66 @@ export const RoadmapTable = () => {
         }
     };
 
-    const { activeArea } = useArea();
-
     useEffect(() => {
+        let cancelled = false;
         const load = async () => {
             setLoading(true);
-            await fetchInitiatives();
-            setLoading(false);
+            setInitiatives([]);
+            setMilestones({});
+            setProgressMap({});
+            try {
+                const res = await fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (!cancelled) {
+                    setInitiatives(Array.isArray(data) ? data : []);
+                }
+            } catch (e) {
+                console.error(e);
+                if (!cancelled) setInitiatives([]);
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
         };
         if (token) load();
+        return () => { cancelled = true; };
     }, [token, year, areaQueryParam, activeArea?.id]);
 
-    // Fetch Milestones
+    // Fetch Milestones (scoped by year)
     useEffect(() => {
-        if (initiatives.length > 0 && token) {
-            const fetchAll = async () => {
-                const msMap: Record<string, Milestone[]> = {};
-                await Promise.all(initiatives.map(async (init) => {
-                    try {
-                        const res = await fetch(`${API_URL}/api/milestones/${init.id}`, { headers: { Authorization: `Bearer ${token}` } });
-                        const data = await res.json();
-                        if (Array.isArray(data)) msMap[init.id] = data;
-                    } catch (e) { console.error(e); }
-                }));
-                setMilestones(msMap);
-            };
-            fetchAll();
+        if (!token || initiatives.length === 0) {
+            setMilestones({});
+            return;
         }
-    }, [initiatives, token]);
+        let cancelled = false;
+        const fetchAll = async () => {
+            const msMap: Record<string, Milestone[]> = {};
+            await Promise.all(initiatives.map(async (init) => {
+                try {
+                    const res = await fetch(`${API_URL}/api/milestones/${init.id}?year=${year}`, { headers: { Authorization: `Bearer ${token}` } });
+                    const data = await res.json();
+                    if (Array.isArray(data)) msMap[init.id] = data;
+                } catch (e) { console.error(e); }
+            }));
+            if (!cancelled) setMilestones(msMap);
+        };
+        fetchAll();
+        return () => { cancelled = true; };
+    }, [initiatives, token, year]);
 
-    // Load progress
+    // Load progress (scoped by year)
     useEffect(() => {
-        if (initiatives.length > 0 && token) {
-            const fetchAllProgress = async () => {
-                const allP: Record<string, Progress> = {};
-                await Promise.all(initiatives.map(async (init) => {
-                    const res = await fetch(`${API_URL}/api/progress/${init.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!token || initiatives.length === 0) {
+            setProgressMap({});
+            return;
+        }
+        let cancelled = false;
+        const fetchAllProgress = async () => {
+            const allP: Record<string, Progress> = {};
+            await Promise.all(initiatives.map(async (init) => {
+                try {
+                    const res = await fetch(`${API_URL}/api/progress/${init.id}?year=${year}`, { headers: { Authorization: `Bearer ${token}` } });
                     const data: Progress[] = await res.json();
                     if (Array.isArray(data)) {
                         data.forEach(p => {
@@ -531,12 +555,13 @@ export const RoadmapTable = () => {
                             allP[key] = p;
                         });
                     }
-                }));
-                setProgressMap(prev => ({ ...prev, ...allP }));
-            };
-            fetchAllProgress();
-        }
-    }, [initiatives, token]);
+                } catch (e) { console.error(e); }
+            }));
+            if (!cancelled) setProgressMap(allP);
+        };
+        fetchAllProgress();
+        return () => { cancelled = true; };
+    }, [initiatives, token, year]);
 
 
     const handleContextMenu = (e: React.MouseEvent, initId: string, week: number) => {
@@ -586,6 +611,7 @@ export const RoadmapTable = () => {
             });
             setInitiatives(prev => prev.filter(i => i.id !== id));
             await fetchInitiatives();
+            onDataChange?.();
         } catch (e) { console.error(e); }
     };
 
@@ -812,7 +838,10 @@ export const RoadmapTable = () => {
         setSelectedCells([]);
     };
 
-    const currentWeekNumber = useMemo(() => getCurrentWeekNumber(), []);
+    const currentWeekNumber = useMemo(
+        () => (year === new Date().getFullYear() ? getCurrentWeekNumber() : -1),
+        [year]
+    );
     const todayFormatted = useMemo(() => new Date().toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }), []);
 
     const handlePhaseProgressUpdate = async (initId: string, phaseRowId: string, phaseId: number, val?: number, note?: string) => {
@@ -858,6 +887,8 @@ export const RoadmapTable = () => {
                 const errData = await r.json().catch(() => ({}));
                 console.error('Error updating phase progress:', errData);
                 alert('No se pudo guardar el cambio en la fase. Verifique su conexión o permisos.');
+            } else {
+                onDataChange?.();
             }
         } catch (error) {
             console.error(error);
@@ -1054,6 +1085,7 @@ export const RoadmapTable = () => {
 
             if (res.ok) {
                 setInitiatives(prev => prev.map(i => i.id === initiativeId ? { ...i, status: newStatus } : i));
+                onDataChange?.();
             } else {
                 console.error("Failed to update status");
             }
@@ -1605,7 +1637,7 @@ export const RoadmapTable = () => {
                 )}
 
                 {contextMenu && <MilestoneContextMenu x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu(null)} onSelect={handleAddMilestone} onDelete={handleDeleteMilestone} hasExisting={!!contextMenu.existingId} />}
-                {editingInitiative && <EditInitiativeModal initiative={editingInitiative} onClose={() => setEditingInitiative(null)} onSave={() => { fetchInitiatives(); setEditingInitiative(null); }} />}
+                {editingInitiative && <EditInitiativeModal initiative={editingInitiative} onClose={() => setEditingInitiative(null)} onSave={() => { fetchInitiatives(); onDataChange?.(); setEditingInitiative(null); }} />}
                 
                 {statusPrompt && (
                     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setStatusPrompt(null)}>
@@ -1633,7 +1665,7 @@ export const RoadmapTable = () => {
                 )}
 
             </div>
-            {isCreateModalOpen && <CreateInitiativeModal onClose={() => setIsCreateModalOpen(false)} onSave={() => { alert('¡Iniciativa creada exitosamente!'); fetchInitiatives(); }} />}
+            {isCreateModalOpen && <CreateInitiativeModal onClose={() => setIsCreateModalOpen(false)} onSave={() => { alert('¡Iniciativa creada exitosamente!'); fetchInitiatives(); onDataChange?.(); }} />}
 
             {/* Comments Drawer */}
             <CommentsDrawer

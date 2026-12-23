@@ -1,7 +1,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useYear } from '../context/YearContext';
+import { useYear, AVAILABLE_YEARS } from '../context/YearContext';
 import { useArea } from '../context/AreaContext';
 import { CALENDAR_SCHEMA, getCurrentWeekNumber } from '../utils/calendarConstants';
 import API_URL from '../config/api';
@@ -354,9 +354,9 @@ export const OnePagerPage = () => {
                                 onChange={(e) => setYear(Number(e.target.value))}
                                 className="w-full p-2 rounded border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#111827] text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500"
                             >
-                                <option value={2024}>2024</option>
-                                <option value={2025}>2025</option>
-                                <option value={2026}>2026</option>
+                                {AVAILABLE_YEARS.map(y => (
+                                    <option key={y} value={y}>{y}</option>
+                                ))}
                             </select>
                         </div>
                     </div>

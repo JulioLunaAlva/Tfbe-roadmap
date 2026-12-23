@@ -218,12 +218,19 @@ export const KnowledgeGraphPage = () => {
     // Load data
     useEffect(() => {
         if (!token) return;
+        let cancelled = false;
+        setLoading(true);
+        setAiInsights(null);
+        setAiMode(false);
+        setSelectedNodeId(null);
+        setNodePositions({});
         const headers = { Authorization: `Bearer ${token}` };
         Promise.all([
             fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, { headers }).then(r => r.json()),
-            fetch(`${API_URL}/api/dependencies?year=${year}`, { headers }).then(r => r.json()),
-            fetch(`${API_URL}/api/risks?year=${year}`, { headers }).then(r => r.json()),
+            fetch(`${API_URL}/api/dependencies?year=${year}${areaQueryParam}`, { headers }).then(r => r.json()),
+            fetch(`${API_URL}/api/risks?year=${year}${areaQueryParam}`, { headers }).then(r => r.json()),
         ]).then(([inits, deps, riskData]) => {
+            if (cancelled) return;
             const safeInits = Array.isArray(inits) ? inits : [];
             setInitiatives(safeInits);
             setDependencies(Array.isArray(deps) ? deps : []);
@@ -237,8 +244,11 @@ export const KnowledgeGraphPage = () => {
             });
             setTechnologies(techs);
             setLoading(false);
-        }).catch(() => setLoading(false));
-    }, [token, year]);
+        }).catch(() => {
+            if (!cancelled) setLoading(false);
+        });
+        return () => { cancelled = true; };
+    }, [token, year, areaQueryParam]);
 
     // Build graph
     const { nodes: baseNodes, edges } = useMemo(
@@ -336,7 +346,7 @@ export const KnowledgeGraphPage = () => {
     const fetchAiInsights = async () => {
         setAiLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/ai/graph-insights?year=${year}`, {
+            const res = await fetch(`${API_URL}/api/ai/graph-insights?year=${year}${areaQueryParam}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             if (!res.ok) throw new Error('Error');

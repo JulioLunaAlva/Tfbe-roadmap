@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useArea } from '../../context/AreaContext';
 import API_URL from '../../config/api';
 import { LifeBuoy } from 'lucide-react';
 
@@ -16,30 +17,35 @@ import { SupportListModal } from './SupportListModal';
 
 export const DashboardActiveSupport: React.FC = () => {
     const { token } = useAuth();
+    const { activeArea } = useArea();
     const [items, setItems] = useState<SupportItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedArea, setSelectedArea] = useState<string | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     useEffect(() => {
+        let cancelled = false;
         const fetchItems = async () => {
+            setLoading(true);
             try {
-                const res = await fetch(`${API_URL}/api/support`, {
+                const areaParam = activeArea?.id ? `?business_area_id=${activeArea.id}` : '';
+                const res = await fetch(`${API_URL}/api/support${areaParam}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 const data = await res.json();
-                if (Array.isArray(data)) {
+                if (!cancelled && Array.isArray(data)) {
                     setItems(data.filter((i: SupportItem) => i.status === 'Active'));
                 }
             } catch (error) {
                 console.error('Error fetching support items:', error);
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         };
 
         if (token) fetchItems();
-    }, [token]);
+        return () => { cancelled = true; };
+    }, [token, activeArea?.id]);
 
     const stats = useMemo(() => {
         const groups: Record<string, number> = {};

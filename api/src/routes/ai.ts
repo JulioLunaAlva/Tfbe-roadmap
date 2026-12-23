@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { query } from '../db';
 import { authenticateToken } from '../middleware';
+import { areaScope, canAccessArea } from '../access';
+import { isUuid } from '../validation';
 import { askGemini, extractJSON } from '../utils/gemini';
 
 const router = Router();
@@ -133,22 +135,39 @@ Usa el siguiente formato exacto:
 
 // ─────────────────────────────────────────────
 // GET /ai/portfolio-summary
-// Executive summary of the entire portfolio
+// Executive summary of the scoped portfolio
 // ─────────────────────────────────────────────
 router.get('/portfolio-summary', authenticateToken, async (req: Request, res: Response) => {
-    const year = req.query.year || new Date().getFullYear();
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const { business_area_id } = req.query;
+    if (business_area_id !== undefined && business_area_id !== '' && !isUuid(business_area_id)) {
+        return res.status(400).json({ error: 'Invalid business_area_id' });
+    }
 
     try {
+        const params: any[] = [year];
+        const conditions: string[] = [`i.year = $1`];
+
+        const scope = await areaScope((req as any).user, 'i.business_area_id', params);
+        if (scope) conditions.push(scope);
+
+        if (business_area_id) {
+            if (!(await canAccessArea((req as any).user, String(business_area_id)))) {
+                return res.status(403).json({ error: 'Forbidden' });
+            }
+            params.push(business_area_id);
+            conditions.push(`i.business_area_id = $${params.length}`);
+        }
+
+        const whereClause = `WHERE ${conditions.join(' AND ')}`;
+
         const [initsResult, risksResult, progressResult] = await Promise.all([
-            query(`SELECT name, area, complexity, is_top_priority, champion FROM initiatives WHERE year = $1 ORDER BY is_top_priority DESC`, [year]),
-            query(`SELECT COUNT(*) as total FROM initiative_risks WHERE status = 'open'`),
+            query(`SELECT i.id, i.name, i.area, i.complexity, i.is_top_priority, i.champion FROM initiatives i ${whereClause} ORDER BY i.is_top_priority DESC`, params),
+            query(`SELECT COUNT(*) as total FROM initiative_risks r JOIN initiatives i ON r.initiative_id = i.id ${whereClause} AND LOWER(r.status) IN ('open', 'abierto')`, params),
             query(`
-                SELECT AVG(wp.progress_value) as avg_progress
-                FROM weekly_progress wp
-                JOIN initiatives i ON wp.initiative_id = i.id
-                WHERE i.year = $1
-                AND wp.week_number = (SELECT MAX(week_number) FROM weekly_progress WHERE year = $1)
-                AND wp.year = $1`, [year]),
+                SELECT COALESCE(ROUND(AVG(i.progress)), 0) as avg_progress
+                FROM initiatives i
+                ${whereClause}`, params),
         ]);
 
         const initiatives = initsResult.rows;
@@ -207,22 +226,51 @@ Responde con JSON:
 
 // ─────────────────────────────────────────────
 // GET /ai/graph-insights
-// Analyze the full knowledge graph for clusters, gaps, and patterns
+// Analyze the scoped knowledge graph for clusters, gaps, and patterns
 // ─────────────────────────────────────────────
 router.get('/graph-insights', authenticateToken, async (req: Request, res: Response) => {
-    const year = req.query.year || new Date().getFullYear();
+    const year = Number(req.query.year) || new Date().getFullYear();
+    const { business_area_id } = req.query;
+    if (business_area_id !== undefined && business_area_id !== '' && !isUuid(business_area_id)) {
+        return res.status(400).json({ error: 'Invalid business_area_id' });
+    }
 
     try {
+        const params: any[] = [year];
+        const conditions: string[] = [`i.year = $1`];
+
+        const scope = await areaScope((req as any).user, 'i.business_area_id', params);
+        if (scope) conditions.push(scope);
+
+        if (business_area_id) {
+            if (!(await canAccessArea((req as any).user, String(business_area_id)))) {
+                return res.status(403).json({ error: 'Forbidden' });
+            }
+            params.push(business_area_id);
+            conditions.push(`i.business_area_id = $${params.length}`);
+        }
+
+        const whereClause = `WHERE ${conditions.join(' AND ')}`;
+
         const [initsResult, risksResult, depsResult, techResult] = await Promise.all([
-            query(`SELECT id, name, area, complexity, is_top_priority, champion FROM initiatives WHERE year = $1`, [year]),
+            query(`SELECT i.id, i.name, i.area, i.complexity, i.is_top_priority, i.champion FROM initiatives i ${whereClause}`, params),
             query(`
-                SELECT initiative_id, COUNT(*) as risk_count
-                FROM initiative_risks WHERE status = 'open'
-                GROUP BY initiative_id`),
-            query(`SELECT source_id, target_id FROM initiative_dependencies`),
+                SELECT r.initiative_id, COUNT(*) as risk_count
+                FROM initiative_risks r
+                JOIN initiatives i ON r.initiative_id = i.id
+                ${whereClause} AND LOWER(r.status) IN ('open', 'abierto')
+                GROUP BY r.initiative_id`, params),
+            query(`
+                SELECT d.source_id, d.target_id
+                FROM initiative_dependencies d
+                JOIN initiatives i ON d.source_id = i.id
+                ${whereClause}`, params),
             query(`
                 SELECT it.initiative_id, t.name as tech
-                FROM initiative_technologies it JOIN technologies t ON it.technology_id = t.id`),
+                FROM initiative_technologies it
+                JOIN technologies t ON it.technology_id = t.id
+                JOIN initiatives i ON it.initiative_id = i.id
+                ${whereClause}`, params),
         ]);
 
         const initiatives = initsResult.rows;

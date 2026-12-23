@@ -274,7 +274,16 @@ const initDb = async () => {
       WHERE business_area_id IS NULL;
     `);
     await query(`
+      ALTER TABLE support_items ADD COLUMN IF NOT EXISTS business_area_id UUID REFERENCES business_areas(id);
+    `);
+    await query(`
+      UPDATE support_items
+      SET business_area_id = (SELECT id FROM business_areas WHERE slug = 'tfbe')
+      WHERE business_area_id IS NULL;
+    `);
+    await query(`
       CREATE INDEX IF NOT EXISTS idx_initiatives_business_area ON initiatives(business_area_id);
+      CREATE INDEX IF NOT EXISTS idx_support_items_business_area ON support_items(business_area_id);
       CREATE INDEX IF NOT EXISTS idx_user_area_access_user ON user_area_access(user_id);
       CREATE INDEX IF NOT EXISTS idx_user_area_access_area ON user_area_access(area_id);
     `);

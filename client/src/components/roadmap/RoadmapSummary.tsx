@@ -5,7 +5,7 @@ import { useArea } from '../../context/AreaContext';
 import API_URL from '../../config/api';
 import { ChevronDown, ChevronUp, Layers } from 'lucide-react';
 
-export const RoadmapSummary = () => {
+export const RoadmapSummary = ({ refreshTrigger = 0 }: { refreshTrigger?: number }) => {
     const { token } = useAuth();
     const { year } = useYear();
     const { areaQueryParam, activeArea } = useArea();
@@ -17,11 +17,15 @@ export const RoadmapSummary = () => {
 
     useEffect(() => {
         if (!token) return;
+        let cancelled = false;
         fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } })
             .then(res => res.json())
-            .then(data => Array.isArray(data) ? setInitiatives(data) : setInitiatives([]))
+            .then(data => {
+                if (!cancelled) setInitiatives(Array.isArray(data) ? data : []);
+            })
             .catch(console.error);
-    }, [token, year, areaQueryParam, activeArea?.id]);
+        return () => { cancelled = true; };
+    }, [token, year, areaQueryParam, activeArea?.id, refreshTrigger]);
 
     const toggleExpanded = () => {
         setIsExpanded(prev => {

@@ -4,6 +4,8 @@ import * as xlsx from 'xlsx';
 import path from 'path';
 import { withTransaction, query } from '../db';
 import { authenticateToken, requireRole } from '../middleware';
+import { canAccessArea } from '../access';
+import { isUuid } from '../validation';
 
 const router = Router();
 
@@ -28,7 +30,22 @@ router.post('/', authenticateToken, requireRole('editor'), upload.single('file')
         return;
     }
 
+    const rawDefaultYear = parseInt(String(req.body?.year || req.query?.year || new Date().getFullYear()), 10);
+    const defaultYear = !isNaN(rawDefaultYear) && rawDefaultYear >= 2000 && rawDefaultYear <= 2100
+        ? rawDefaultYear
+        : new Date().getFullYear();
+
+    const businessAreaId = (req.body?.business_area_id || req.query?.business_area_id || null) as string | null;
+    if (businessAreaId && !isUuid(businessAreaId)) {
+        res.status(400).json({ error: 'Invalid business_area_id' });
+        return;
+    }
+
     try {
+        if (businessAreaId && !(await canAccessArea((req as any).user, businessAreaId))) {
+            res.status(403).json({ error: 'No tienes acceso al espacio de trabajo seleccionado' });
+            return;
+        }
         const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
         const sheetName = workbook.SheetNames[0];
         if (!sheetName || !workbook.Sheets[sheetName]) {
@@ -65,8 +82,8 @@ router.post('/', authenticateToken, requireRole('editor'), upload.single('file')
                 const champion = String(row['Champion'] || row['Responsable'] || '').trim().slice(0, 150);
                 const complexity = String(row['Complejidad'] || 'Media').trim().slice(0, 50);
                 const is_top_priority = !!(row['Top'] || row['Prioridad']);
-                const rawYear = parseInt(String(row['Año'] || row['Year'] || new Date().getFullYear()), 10);
-                const year = isNaN(rawYear) ? new Date().getFullYear() : rawYear;
+                const rawYear = parseInt(String(row['Año'] || row['Year'] || defaultYear), 10);
+                const year = isNaN(rawYear) ? defaultYear : rawYear;
                 const notes = String(row['Notas'] || '').trim().slice(0, 5000);
 
                 const transformation_lead = String(row['Transformation Lead'] || row['Responsable Transformación'] || row['Transf. Lead'] || '').trim().slice(0, 150);
@@ -83,10 +100,10 @@ router.post('/', authenticateToken, requireRole('editor'), upload.single('file')
                 const validValue = value && allowedValues.includes(value) ? value : null;
 
                 const resInit = await txQuery(
-                    `INSERT INTO initiatives (name, area, champion, transformation_lead, complexity, is_top_priority, year, notes, value, status, start_date, end_date, progress) 
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                    `INSERT INTO initiatives (name, area, champion, transformation_lead, complexity, is_top_priority, year, notes, value, status, start_date, end_date, progress, business_area_id) 
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
                      ON CONFLICT DO NOTHING RETURNING id`,
-                    [name, area, champion, transformation_lead, complexity, is_top_priority, year, notes, validValue, status, start_date, end_date, progress]
+                    [name, area, champion, transformation_lead, complexity, is_top_priority, year, notes, validValue, status, start_date, end_date, progress, businessAreaId]
                 );
 
                 if (resInit.rows.length > 0) {

@@ -301,8 +301,14 @@ export const PresentationsPage = () => {
             if (res.ok) {
                 const data: Folder[] = await res.json();
                 setFolders(data);
-                // Auto-select first folder if none selected
-                if (data.length > 0) setSelectedFolder(prev => prev ?? data[0]);
+                // Keep currently selected folder ONLY if it still exists in the active workspace's folders
+                setSelectedFolder(prev => {
+                    if (prev) {
+                        const match = data.find(f => f.id === prev.id);
+                        if (match) return match;
+                    }
+                    return data.length > 0 ? data[0] : null;
+                });
             } else {
                 const errText = await res.text();
                 console.error('Presentations API error:', res.status, errText);

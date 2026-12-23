@@ -1,6 +1,7 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useArea } from '../context/AreaContext';
 import API_URL from '../config/api';
 import { SupportModal, type SupportItem } from '../components/support/SupportModal';
 import { Plus, Edit2, Trash2, LifeBuoy } from 'lucide-react';
@@ -9,6 +10,7 @@ const COLUMNS = ['BE', 'D&A', 'BE & D&A', 'BE & TERCEROS'];
 
 export const SupportPage = () => {
     const { token, user } = useAuth();
+    const { activeArea } = useArea();
     const [items, setItems] = useState<SupportItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -16,9 +18,11 @@ export const SupportPage = () => {
 
     const canEdit = user?.role === 'admin' || user?.role === 'editor';
 
-    const fetchItems = async () => {
+    const fetchItems = useCallback(async () => {
+        setLoading(true);
         try {
-            const res = await fetch(`${API_URL}/api/support`, {
+            const areaParam = activeArea?.id ? `?business_area_id=${activeArea.id}` : '';
+            const res = await fetch(`${API_URL}/api/support${areaParam}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             const data = await res.json();
@@ -28,15 +32,20 @@ export const SupportPage = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [token, activeArea?.id]);
 
     useEffect(() => {
         if (token) fetchItems();
-    }, [token]);
+    }, [token, fetchItems]);
 
     const handleSave = async (item: SupportItem) => {
         const method = item.id ? 'PUT' : 'POST';
         const url = item.id ? `${API_URL}/api/support/${item.id}` : `${API_URL}/api/support`;
+
+        const payload = {
+            ...item,
+            business_area_id: activeArea?.id
+        };
 
         const res = await fetch(url, {
             method,
@@ -44,7 +53,7 @@ export const SupportPage = () => {
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${token}`
             },
-            body: JSON.stringify(item)
+            body: JSON.stringify(payload)
         });
 
         if (res.ok) fetchItems();

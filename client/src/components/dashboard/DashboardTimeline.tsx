@@ -1,5 +1,6 @@
 import { Calendar, Clock, CheckCircle } from 'lucide-react';
 import { clsx } from 'clsx';
+import { useYear } from '../../context/YearContext';
 
 interface Initiative {
     id: string;
@@ -16,13 +17,33 @@ interface TimelineProps {
 }
 
 export const DashboardTimeline = ({ initiatives }: TimelineProps) => {
-    // Get current month and next 5 months
+    const { year } = useYear();
+
+    // Filter initiatives with dates and sort by start date
+    const initiativesWithDates = initiatives
+        .filter(i => i.start_date && i.end_date)
+        .sort((a, b) => new Date(a.start_date!).getTime() - new Date(b.start_date!).getTime());
+
+    // Get 6-month window scoped to selected year
     const getMonths = () => {
         const months = [];
         const now = new Date();
-        // Start 2 months ago to show recent history
-        for (let i = -2; i < 4; i++) {
-            const date = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        let baseDate: Date;
+
+        if (year === now.getFullYear()) {
+            // Current year: rolling 6 months starting 2 months ago
+            baseDate = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+        } else {
+            // Future/past year: start at earliest initiative month within that year, or Jan of that year
+            const earliestInYear = initiativesWithDates
+                .map(i => new Date(i.start_date!))
+                .find(d => d.getFullYear() === year);
+            const startMonth = earliestInYear ? Math.min(earliestInYear.getMonth(), 6) : 0;
+            baseDate = new Date(year, startMonth, 1);
+        }
+
+        for (let i = 0; i < 6; i++) {
+            const date = new Date(baseDate.getFullYear(), baseDate.getMonth() + i, 1);
             months.push({
                 label: date.toLocaleDateString('es-ES', { month: 'short', year: '2-digit' }),
                 fullDate: date
@@ -32,12 +53,6 @@ export const DashboardTimeline = ({ initiatives }: TimelineProps) => {
     };
 
     const months = getMonths();
-
-    // Filter initiatives with dates and sort by start date
-    const initiativesWithDates = initiatives
-        .filter(i => i.start_date && i.end_date)
-        .sort((a, b) => new Date(a.start_date!).getTime() - new Date(b.start_date!).getTime())
-        .sort((a, b) => new Date(a.start_date!).getTime() - new Date(b.start_date!).getTime());
 
     const getAreaColor = (area: string) => {
         const colors: Record<string, string> = {

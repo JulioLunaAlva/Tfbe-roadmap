@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { AVAILABLE_YEARS } from '../../context/YearContext';
 import API_URL from '../../config/api';
 
 interface Props {
@@ -370,6 +371,21 @@ export const EditInitiativeModal: React.FC<Props> = ({ initiative, onClose, onSa
                                 value={formData.progress}
                                 onChange={e => setFormData({ ...formData, progress: Number(e.target.value) })}
                             />
+                        </div>
+
+                        {/* Year */}
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Año del Portafolio</label>
+                            <select
+                                required
+                                className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 border p-2 bg-white dark:bg-[#2A3441] text-gray-900 dark:text-white"
+                                value={formData.year}
+                                onChange={e => setFormData({ ...formData, year: parseInt(e.target.value, 10) })}
+                            >
+                                {Array.from(new Set([...AVAILABLE_YEARS, formData.year])).sort((a, b) => a - b).map(y => (
+                                    <option key={y} value={y}>{y}</option>
+                                ))}
+                            </select>
                         </div>
 
                         {/* Start Date */}

@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { query } from '../db';
 import { authenticateToken } from '../middleware';
+import { areaScope, canAccessArea } from '../access';
+import { isUuid } from '../validation';
 
 const router = Router();
 
@@ -9,17 +11,30 @@ const router = Router();
 router.get('/', authenticateToken, async (req: Request, res: Response) => {
     const { year, business_area_id } = req.query;
 
+    if (business_area_id !== undefined && business_area_id !== '' && !isUuid(business_area_id)) {
+        return res.status(400).json({ error: 'Invalid business_area_id' });
+    }
+    if (year !== undefined && year !== '' && !/^\d{4}$/.test(String(year))) {
+        return res.status(400).json({ error: 'Invalid year' });
+    }
+
     try {
         const params: any[] = [];
         const conditions: string[] = [];
 
+        const scope = await areaScope((req as any).user, 'i.business_area_id', params);
+        if (scope) conditions.push(scope);
+
         if (year) {
-            params.push(year);
+            params.push(Number(year));
             conditions.push(`i.year = $${params.length}`);
         }
 
-        // ✅ FIX: Filter by business_area_id so KPIs scope to the active workspace
+        // Filter by business_area_id so KPIs scope to the active workspace
         if (business_area_id) {
+            if (!(await canAccessArea((req as any).user, String(business_area_id)))) {
+                return res.json({ total: 0, delivered: 0, in_progress: 0, delayed: 0, avg_progress: 0, value_documented: 0, areas: 0 });
+            }
             params.push(business_area_id);
             conditions.push(`i.business_area_id = $${params.length}`);
         }

@@ -2,8 +2,8 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { query } from '../db';
 import { authenticateToken } from '../middleware';
-import { checkChildAccess, checkInitiativeAccess, getAccessibleAreaIds } from '../access';
-import { requireUuidParams, uuid } from '../validation';
+import { canAccessArea, checkChildAccess, checkInitiativeAccess, getAccessibleAreaIds } from '../access';
+import { isUuid, requireUuidParams, uuid } from '../validation';
 
 const router = Router();
 
@@ -13,10 +13,13 @@ const dependencySchema = z.object({
     dependency_type: z.string().trim().max(50).nullish(),
 });
 
-// GET /api/dependencies - List dependencies visible to the user (optionally filtered by year)
+// GET /api/dependencies - List dependencies visible to the user (optionally filtered by year and business_area_id)
 router.get('/', authenticateToken, async (req: Request, res: Response) => {
-    const { year } = req.query;
+    const { year, business_area_id } = req.query;
     if (year !== undefined && !/^\d{4}$/.test(String(year))) return res.status(400).json({ error: 'Invalid year' });
+    if (business_area_id !== undefined && business_area_id !== '' && !isUuid(business_area_id)) {
+        return res.status(400).json({ error: 'Invalid business_area_id' });
+    }
 
     try {
         const params: any[] = [];
@@ -25,6 +28,14 @@ router.get('/', authenticateToken, async (req: Request, res: Response) => {
         if (year) {
             params.push(Number(year));
             conditions.push(`(s.year = $${params.length} OR t.year = $${params.length})`);
+        }
+        if (business_area_id) {
+            if (!(await canAccessArea((req as any).user, String(business_area_id)))) {
+                return res.json([]);
+            }
+            params.push(business_area_id);
+            const p = params.length;
+            conditions.push(`(s.business_area_id = $${p} AND t.business_area_id = $${p})`);
         }
         const allowedAreas = await getAccessibleAreaIds((req as any).user); // null => every area
         if (allowedAreas !== null) {

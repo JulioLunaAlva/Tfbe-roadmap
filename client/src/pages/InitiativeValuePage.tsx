@@ -251,10 +251,10 @@ export const InitiativeValuePage = () => {
                     fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, {
                         headers: { Authorization: `Bearer ${token}` },
                     }),
-                    fetch(`${API_URL}/api/initiative-value/summary`, {
+                    fetch(`${API_URL}/api/initiative-value/summary?year=${year}${areaQueryParam}`, {
                         headers: { Authorization: `Bearer ${token}` },
                     }),
-                    fetch(`${API_URL}/api/initiative-value/all`, {
+                    fetch(`${API_URL}/api/initiative-value/all?year=${year}${areaQueryParam}`, {
                         headers: { Authorization: `Bearer ${token}` },
                     }),
                 ]);
@@ -336,10 +336,10 @@ export const InitiativeValuePage = () => {
     const refreshSummary = async () => {
         try {
             const [sumRes, allRes] = await Promise.all([
-                fetch(`${API_URL}/api/initiative-value/summary`, {
+                fetch(`${API_URL}/api/initiative-value/summary?year=${year}${areaQueryParam}`, {
                     headers: { Authorization: `Bearer ${token}` },
                 }),
-                fetch(`${API_URL}/api/initiative-value/all`, {
+                fetch(`${API_URL}/api/initiative-value/all?year=${year}${areaQueryParam}`, {
                     headers: { Authorization: `Bearer ${token}` },
                 }),
             ]);

@@ -23,13 +23,21 @@ const progressSchema = z.object({
     comment: z.string().max(5000).nullish(),
 });
 
-// GET /api/progress/:initiativeId
+// GET /api/progress/:initiativeId?year=XXXX
 router.get('/:initiativeId', authenticateToken, requireInitiativeAccess('initiativeId'), async (req: AuthRequest, res: Response) => {
+    const { year } = req.query;
+    if (year !== undefined && year !== '' && !/^\d{4}$/.test(String(year))) {
+        return res.status(400).json({ error: 'Invalid year' });
+    }
     try {
-        const result = await query(
-            'SELECT * FROM weekly_progress WHERE initiative_id = $1 ORDER BY year, week_number',
-            [req.params.initiativeId]
-        );
+        const params: any[] = [req.params.initiativeId];
+        let sql = 'SELECT * FROM weekly_progress WHERE initiative_id = $1';
+        if (year) {
+            params.push(Number(year));
+            sql += ` AND year = $${params.length}`;
+        }
+        sql += ' ORDER BY year, week_number';
+        const result = await query(sql, params);
         res.json(result.rows);
     } catch (err) {
         console.error('[progress] fetch failed:', (err as Error).message);

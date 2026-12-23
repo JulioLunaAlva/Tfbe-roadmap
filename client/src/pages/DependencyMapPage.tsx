@@ -72,14 +72,20 @@ export const DependencyMapPage = () => {
 
     useEffect(() => {
         if (!token) return;
+        let cancelled = false;
+        setLoading(true);
         Promise.all([
             fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
-            fetch(`${API_URL}/api/dependencies?year=${year}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
+            fetch(`${API_URL}/api/dependencies?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()),
         ]).then(([inits, deps]) => {
+            if (cancelled) return;
             setInitiatives(Array.isArray(inits) ? inits : []);
             setDependencies(Array.isArray(deps) ? deps : []);
             setLoading(false);
-        }).catch(() => setLoading(false));
+        }).catch(() => {
+            if (!cancelled) setLoading(false);
+        });
+        return () => { cancelled = true; };
     }, [token, year, areaQueryParam]);
 
     // Calculate node positions using simple force-directed layout
@@ -162,7 +168,7 @@ export const DependencyMapPage = () => {
             });
             if (res.ok) {
                 // Refresh
-                const deps = await fetch(`${API_URL}/api/dependencies?year=${year}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
+                const deps = await fetch(`${API_URL}/api/dependencies?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json());
                 setDependencies(deps);
                 setShowAddForm(false);
                 setSourceId('');

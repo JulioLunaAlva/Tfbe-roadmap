@@ -4,10 +4,42 @@ import { query } from '../db';
 import { authenticateToken, requireRole } from '../middleware';
 import { logActivity } from '../utils/activityLogger';
 import { sanitizeRichText } from '../utils/sanitize';
-import { checkInitiativeAccess, getAccessibleAreaIds } from '../access';
+import { checkInitiativeAccess, canAccessArea, getAccessibleAreaIds } from '../access';
 import { isUuid, uuid } from '../validation';
 
 const router = Router();
+
+const buildInitValueScope = async (req: any, params: any[]) => {
+    const { year, business_area_id } = req.query;
+    if (year !== undefined && year !== '' && !/^\d{4}$/.test(String(year))) {
+        return { error: 'Invalid year' as const };
+    }
+    if (business_area_id !== undefined && business_area_id !== '' && !isUuid(business_area_id)) {
+        return { error: 'Invalid business_area_id' as const };
+    }
+
+    const conditions: string[] = [];
+    const allowedAreas = await getAccessibleAreaIds(req.user);
+    if (allowedAreas !== null) {
+        params.push(allowedAreas);
+        conditions.push(`(i.business_area_id IS NULL OR i.business_area_id = ANY($${params.length}::uuid[]))`);
+    }
+    if (year) {
+        params.push(Number(year));
+        conditions.push(`i.year = $${params.length}`);
+    }
+    if (business_area_id) {
+        if (!(await canAccessArea(req.user, String(business_area_id)))) {
+            return { empty: true as const };
+        }
+        params.push(business_area_id);
+        conditions.push(`i.business_area_id = $${params.length}`);
+    }
+
+    return {
+        whereClause: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    };
+};
 
 const upsertSchema = z.object({
     initiative_id: uuid,
@@ -22,14 +54,10 @@ const upsertSchema = z.object({
 // GET /api/initiative-value/summary — Returns 5-pillar completion count per initiative
 router.get('/summary', authenticateToken, async (req: any, res) => {
     try {
-        const allowedAreas = await getAccessibleAreaIds(req.user);
         const params: any[] = [];
-        let whereClause = '';
-
-        if (allowedAreas !== null) {
-            params.push(allowedAreas);
-            whereClause = `WHERE (i.business_area_id IS NULL OR i.business_area_id = ANY($1::uuid[]))`;
-        }
+        const scoped = await buildInitValueScope(req, params);
+        if ('error' in scoped) return res.status(400).json({ error: scoped.error });
+        if ('empty' in scoped) return res.json({});
 
         const result = await query(
             `SELECT
@@ -43,7 +71,7 @@ router.get('/summary', authenticateToken, async (req: any, res) => {
                 ) AS filled_pillars
             FROM initiative_value iv
             JOIN initiatives i ON iv.initiative_id = i.id
-            ${whereClause}`,
+            ${scoped.whereClause}`,
             params
         );
 
@@ -58,23 +86,19 @@ router.get('/summary', authenticateToken, async (req: any, res) => {
     }
 });
 
-// GET /api/initiative-value/all — Returns all initiative values for consolidated dashboard (scoped by user's area)
+// GET /api/initiative-value/all — Returns all initiative values for consolidated dashboard (scoped by user's area & year)
 router.get('/all', authenticateToken, async (req: any, res) => {
     try {
-        const allowedAreas = await getAccessibleAreaIds(req.user);
         const params: any[] = [];
-        let whereClause = '';
-
-        if (allowedAreas !== null) {
-            params.push(allowedAreas);
-            whereClause = `WHERE (i.business_area_id IS NULL OR i.business_area_id = ANY($1::uuid[]))`;
-        }
+        const scoped = await buildInitValueScope(req, params);
+        if ('error' in scoped) return res.status(400).json({ error: scoped.error });
+        if ('empty' in scoped) return res.json([]);
 
         const result = await query(
             `SELECT iv.* 
              FROM initiative_value iv
              JOIN initiatives i ON iv.initiative_id = i.id
-             ${whereClause}`,
+             ${scoped.whereClause}`,
             params
         );
         res.json(result.rows);
@@ -90,20 +114,16 @@ router.get('/', authenticateToken, async (req: any, res) => {
 
     if (!initiative_id) {
         try {
-            const allowedAreas = await getAccessibleAreaIds(req.user);
             const params: any[] = [];
-            let whereClause = '';
-
-            if (allowedAreas !== null) {
-                params.push(allowedAreas);
-                whereClause = `WHERE (i.business_area_id IS NULL OR i.business_area_id = ANY($1::uuid[]))`;
-            }
+            const scoped = await buildInitValueScope(req, params);
+            if ('error' in scoped) return res.status(400).json({ error: scoped.error });
+            if ('empty' in scoped) return res.json([]);
 
             const result = await query(
                 `SELECT iv.* 
                  FROM initiative_value iv
                  JOIN initiatives i ON iv.initiative_id = i.id
-                 ${whereClause}`,
+                 ${scoped.whereClause}`,
                 params
             );
             return res.json(result.rows);

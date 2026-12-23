@@ -1,13 +1,22 @@
 import { Router, Request, Response } from 'express';
 import { query } from '../db';
 import { authenticateToken, requireRole } from '../middleware';
+import { areaScope, canAccessArea } from '../access';
+import { isUuid } from '../validation';
 import { logActivity } from '../utils/activityLogger';
 
 const router = Router();
 
 // GET /api/initiatives - List all (with filters)
 router.get('/', authenticateToken, async (req: Request, res: Response) => {
-    const { year, area, complexity, is_top_priority, business_area_id } = req.query;
+    const { year, area, business_area_id } = req.query;
+
+    if (business_area_id !== undefined && business_area_id !== '' && !isUuid(business_area_id)) {
+        return res.status(400).json({ error: 'Invalid business_area_id' });
+    }
+    if (year !== undefined && year !== '' && !/^\d{4}$/.test(String(year))) {
+        return res.status(400).json({ error: 'Invalid year' });
+    }
 
     let sql = `
     SELECT i.*, 
@@ -30,16 +39,23 @@ router.get('/', authenticateToken, async (req: Request, res: Response) => {
     WHERE 1=1
   `;
     const params: any[] = [];
-    let pIdx = 1;
-
-    if (year) { sql += ` AND i.year = $${pIdx++}`; params.push(year); }
-    if (area) { sql += ` AND i.area = $${pIdx++}`; params.push(area); }
-    if (business_area_id) { sql += ` AND i.business_area_id = $${pIdx++}`; params.push(business_area_id); }
-    // Add other filters as needed
-
-    sql += ` ORDER BY i.custom_order ASC, i.is_top_priority DESC, i.created_at DESC`;
 
     try {
+        const scope = await areaScope((req as any).user, 'i.business_area_id', params);
+        if (scope) { sql += ` AND ${scope}`; }
+
+        if (year) { params.push(Number(year)); sql += ` AND i.year = $${params.length}`; }
+        if (area) { params.push(area); sql += ` AND i.area = $${params.length}`; }
+        if (business_area_id) {
+            if (!(await canAccessArea((req as any).user, String(business_area_id)))) {
+                return res.json([]);
+            }
+            params.push(business_area_id);
+            sql += ` AND i.business_area_id = $${params.length}`;
+        }
+
+        sql += ` ORDER BY i.custom_order ASC, i.is_top_priority DESC, i.created_at DESC`;
+
         const result = await query(sql, params);
         res.json(result.rows);
     } catch (err) {
@@ -53,6 +69,10 @@ router.post('/', authenticateToken, requireRole('editor'), async (req: Request, 
     const { name, area, champion, transformation_lead, complexity, is_top_priority, is_key_initiative, year, notes, technologies, status, start_date, end_date, progress, value, methodology_type, tags, business_area_id } = req.body;
 
     const methodology = methodology_type || 'Hibrida';
+    const parsedYear = Number(year);
+    const normalizedYear = Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100
+        ? parsedYear
+        : new Date().getFullYear();
 
     // Validate value field (required)
     const allowedValues = ['Estrategico Alto Valor', 'Operational Value', 'Mandatorio/Compliance', 'Deferred/Not prioritized'];
@@ -61,13 +81,17 @@ router.post('/', authenticateToken, requireRole('editor'), async (req: Request, 
     }
 
     try {
+        if (business_area_id && !(await canAccessArea((req as any).user, String(business_area_id)))) {
+            return res.status(403).json({ error: 'No tienes acceso a este espacio de trabajo' });
+        }
+
         await query('BEGIN');
 
         // Insert Initiative
         const resInit = await query(
             `INSERT INTO initiatives (name, area, champion, transformation_lead, developer_owner, complexity, is_top_priority, is_key_initiative, year, notes, status, start_date, end_date, progress, value, methodology_type, tags, business_area_id) 
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING *`,
-            [name, area, champion, transformation_lead, req.body.developer_owner, complexity, is_top_priority || false, is_key_initiative || false, year, notes, status, start_date, end_date, progress || 0, value, methodology, tags || [], business_area_id || null]
+            [name, area, champion, transformation_lead, req.body.developer_owner, complexity, is_top_priority || false, is_key_initiative || false, normalizedYear, notes, status, start_date, end_date, progress || 0, value, methodology, tags || [], business_area_id || null]
         );
         const initiative = resInit.rows[0];
 
@@ -145,9 +169,12 @@ router.put('/:id', authenticateToken, requireRole('editor'), async (req: Request
         const currentMethodology = currentInitRes.rows[0]?.methodology_type || 'Hibrida';
         const newMethodology = methodology_type || currentMethodology;
 
+        const parsedYear = year !== undefined && year !== null && year !== '' ? Number(year) : null;
+        const normalizedYear = parsedYear && Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100 ? parsedYear : null;
+
         const result = await query(
-            'UPDATE initiatives SET name = $1, area = $2, champion = $3, transformation_lead = $4, developer_owner = $5, complexity = $6, status = $7, start_date = $8, end_date = $9, progress = $10, notes = $11, is_top_priority = $12, is_key_initiative = $13, year = $14, value = $15, methodology_type = $16, tags = $17, business_area_id = COALESCE($18, business_area_id) WHERE id = $19 RETURNING *',
-            [name, area, champion, transformation_lead, req.body.developer_owner, complexity, status, start_date, end_date, progress, notes, is_top_priority, is_key_initiative, year, normalizedValue, newMethodology, tags || [], business_area_id || null, id]
+            'UPDATE initiatives SET name = $1, area = $2, champion = $3, transformation_lead = $4, developer_owner = $5, complexity = $6, status = $7, start_date = $8, end_date = $9, progress = $10, notes = $11, is_top_priority = $12, is_key_initiative = $13, year = COALESCE($14, year), value = $15, methodology_type = $16, tags = $17, business_area_id = COALESCE($18, business_area_id) WHERE id = $19 RETURNING *',
+            [name, area, champion, transformation_lead, req.body.developer_owner, complexity, status, start_date, end_date, progress, notes, is_top_priority, is_key_initiative, normalizedYear, normalizedValue, newMethodology, tags || [], business_area_id || null, id]
         );
 
         // If methodology changed, replace phases
@@ -263,21 +290,21 @@ router.patch('/:id/reorder', authenticateToken, requireRole('editor'), async (re
         await query('BEGIN');
 
         // Get current initiative
-        const currentRes = await query('SELECT id, custom_order, year FROM initiatives WHERE id = $1', [id]);
+        const currentRes = await query('SELECT id, custom_order, year, business_area_id FROM initiatives WHERE id = $1', [id]);
         if (currentRes.rows.length === 0) throw new Error('Initiative not found');
         const current = currentRes.rows[0];
 
-        // Find neighbor
+        // Find neighbor within the same year and workspace
         let neighborRes;
         if (direction === 'up') {
             neighborRes = await query(
-                'SELECT id, custom_order FROM initiatives WHERE year = $1 AND custom_order < $2 ORDER BY custom_order DESC LIMIT 1',
-                [current.year, current.custom_order]
+                'SELECT id, custom_order FROM initiatives WHERE year = $1 AND business_area_id IS NOT DISTINCT FROM $2 AND custom_order < $3 ORDER BY custom_order DESC LIMIT 1',
+                [current.year, current.business_area_id, current.custom_order]
             );
         } else {
             neighborRes = await query(
-                'SELECT id, custom_order FROM initiatives WHERE year = $1 AND custom_order > $2 ORDER BY custom_order ASC LIMIT 1',
-                [current.year, current.custom_order]
+                'SELECT id, custom_order FROM initiatives WHERE year = $1 AND business_area_id IS NOT DISTINCT FROM $2 AND custom_order > $3 ORDER BY custom_order ASC LIMIT 1',
+                [current.year, current.business_area_id, current.custom_order]
             );
         }
 
