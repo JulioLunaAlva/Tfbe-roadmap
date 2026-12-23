@@ -171,7 +171,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange,
         },
         editorProps: {
             attributes: {
-                class: 'prose prose-sm dark:prose-invert max-w-none focus:outline-none p-4 min-h-[120px] bg-transparent text-sm text-gray-700 dark:text-gray-300',
+                class: 'prose prose-sm dark:prose-invert max-w-none focus:outline-none p-4 min-h-full bg-transparent text-sm text-gray-700 dark:text-gray-300',
             },
         },
     });
@@ -206,7 +206,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange,
                         {placeholder || 'Sin información disponible'}
                     </div>
                 ) : (
-                    <EditorContent editor={editor} className="h-full" />
+                    <EditorContent editor={editor} className="h-full [&_.ProseMirror]:min-h-full [&_.ProseMirror]:h-full" />
                 )}
             </div>
         </div>

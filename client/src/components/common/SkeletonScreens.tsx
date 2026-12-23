@@ -385,9 +385,9 @@ export const InitiativeValueSkeleton: React.FC = () => (
 
 export const OnePagerSkeleton: React.FC = () => (
     <div className="flex-1 flex flex-col gap-4 min-h-0" aria-busy="true">
-        <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[260px]">
+        <div className="flex-[3] grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-[340px]">
             {[0, 1].map(i => (
-                <div key={i} className="bg-white dark:bg-[#1E2630] rounded-xl border border-zinc-200/80 dark:border-white/[0.07] flex flex-col overflow-hidden">
+                <div key={i} className="bg-white dark:bg-[#1E2630] rounded-xl border border-zinc-200/80 dark:border-white/[0.07] flex flex-col overflow-hidden min-h-[340px]">
                     <div className="px-4 py-3 border-b border-zinc-100 dark:border-white/[0.06] flex items-center gap-2.5">
                         <Skeleton className="w-8 h-8 rounded-lg" />
                         <Skeleton className="h-4 w-44" />
@@ -402,12 +402,13 @@ export const OnePagerSkeleton: React.FC = () => (
                 </div>
             ))}
         </div>
-        <div className="h-48 flex-shrink-0 bg-white dark:bg-[#1E2630] rounded-xl border border-zinc-200/80 dark:border-white/[0.07] flex flex-col overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-white/[0.06] flex items-center gap-2.5">
+        <div className="flex-[2] min-h-[220px] bg-white dark:bg-[#1E2630] rounded-xl border border-zinc-200/80 dark:border-white/[0.07] flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-zinc-100 dark:border-white/[0.06] flex items-center gap-2.5">
                 <Skeleton className="w-7 h-7 rounded-lg" />
                 <Skeleton className="h-4 w-36" />
             </div>
             <div className="p-4 space-y-2.5">
+                <Skeleton className="h-8 w-full rounded-md opacity-60" />
                 <Skeleton className="h-3.5 w-3/4" />
                 <Skeleton className="h-3.5 w-1/2" />
             </div>
