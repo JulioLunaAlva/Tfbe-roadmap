@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { X, RefreshCw, CheckCircle, Brain, AlertTriangle, Lightbulb, TrendingUp, Loader2, ChevronDown, ChevronUp, Clock } from 'lucide-react';
+import { X, RefreshCw, CheckCircle, Brain, AlertTriangle, Lightbulb, TrendingUp, ChevronDown, ChevronUp, Clock } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../../context/AuthContext';
 import API_URL from '../../config/api';
+import { AiInsightDrawerSkeleton } from '../common/SkeletonScreens';
 
 interface Initiative {
     id: string;
@@ -162,15 +163,7 @@ export function AiInsightDrawer({ initiative, onClose }: Props) {
                     )}
 
                     {/* Loading */}
-                    {loading && (
-                        <div className="flex flex-col items-center justify-center h-full gap-4">
-                            <Loader2 size={32} className="text-[#E10600] animate-spin" />
-                            <div className="text-center">
-                                <p className="text-white font-medium">Analizando iniciativa...</p>
-                                <p className="text-sm text-gray-500 mt-1">Gemini está procesando los datos</p>
-                            </div>
-                        </div>
-                    )}
+                    {loading && <AiInsightDrawerSkeleton />}
 
                     {/* Error */}
                     {error && (

@@ -8,6 +8,7 @@ import API_URL from '../config/api';
 import { Save, AlertTriangle, CheckCircle2, ArrowRight, HelpCircle } from 'lucide-react';
 import { RichTextEditor } from '../components/common/RichTextEditor';
 import { OnboardingTour } from '../components/onboarding/OnboardingTour';
+import { OnePagerSkeleton } from '../components/common/SkeletonScreens';
 import type { Step } from 'react-joyride';
 
 interface OnePagerData {
@@ -441,9 +442,7 @@ export const OnePagerPage = () => {
             )}
 
             {loading ? (
-                <div className="flex-1 flex items-center justify-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
-                </div>
+                <OnePagerSkeleton />
             ) : (
                 <div className="flex-1 flex flex-col gap-4 min-h-0 tour-onepager-content">
                     {/* Top Row: Progress & Next Steps (Takes most space) */}

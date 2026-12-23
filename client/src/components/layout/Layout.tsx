@@ -11,6 +11,7 @@ import { ChangePasswordModal } from '../../pages/ChangePasswordPage';
 import { AreaSwitcher } from './AreaSwitcher';
 import { UserAvatar } from '../common/UserAvatar';
 import { ProfileModal } from '../common/ProfileModal';
+import { WorkspaceContentSkeleton } from '../common/SkeletonScreens';
 
 export const Layout = () => {
     const { user, logout } = useAuth();
@@ -303,12 +304,7 @@ export const Layout = () => {
                 <div className="flex-1 relative overflow-hidden isolate">
                     <main id="main-content" className="absolute inset-0 overflow-y-scroll overflow-x-auto p-4 md:p-6 custom-scrollbar">
                         {isLoadingAreas ? (
-                            <div className="flex items-center justify-center h-full">
-                                <div className="flex flex-col items-center gap-3">
-                                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#E10600]" />
-                                    <p className="text-xs text-[var(--text-tertiary)]">Cargando espacio de trabajo...</p>
-                                </div>
-                            </div>
+                            <WorkspaceContentSkeleton />
                         ) : (
                             <div key={`${year}-${activeArea?.id || 'global'}`} className="min-h-full w-full">
                                 <Outlet />

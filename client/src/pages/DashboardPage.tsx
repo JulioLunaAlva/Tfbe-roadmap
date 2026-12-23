@@ -2,7 +2,8 @@ import { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useYear } from '../context/YearContext';
 import { useArea } from '../context/AreaContext';
-import { Zap, HelpCircle } from 'lucide-react';
+import { HelpCircle } from 'lucide-react';
+import { DashboardSkeleton } from '../components/common/SkeletonScreens';
 import {
     DndContext,
     closestCenter,
@@ -398,12 +399,7 @@ export const DashboardPage = () => {
         }
     };
 
-    if (loading) return (
-        <div className="flex items-center justify-center h-96 text-[var(--text-tertiary)]">
-            <div className="animate-spin mr-2"><Zap size={20} /></div>
-            Cargando inteligencia de negocio...
-        </div>
-    );
+    if (loading) return <DashboardSkeleton />;
 
     const hasFilters = selectedLeads.length > 0 || selectedQuarters.length > 0;
 

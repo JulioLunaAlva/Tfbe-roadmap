@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useYear } from '../context/YearContext';
 import { useArea } from '../context/AreaContext';
 import { AiInsightDrawer } from '../components/ai/AiInsightDrawer';
+import { KnowledgeGraphSkeleton } from '../components/common/SkeletonScreens';
 import API_URL from '../config/api';
 
 // ── Types ─────────────────────────────────────────────────
@@ -381,12 +382,7 @@ export const KnowledgeGraphPage = () => {
     const resetView = () => { setZoom(1); setPan({ x: 0, y: 0 }); };
 
     if (loading) {
-        return (
-            <div className="flex flex-col items-center justify-center h-[60vh] gap-3">
-                <Loader2 size={28} className="animate-spin text-[#E10600]" />
-                <p className="text-sm text-[var(--text-tertiary)]">Construyendo grafo de conocimiento...</p>
-            </div>
-        );
+        return <KnowledgeGraphSkeleton />;
     }
 
     const LEGEND: { type: NodeType; label: string }[] = [

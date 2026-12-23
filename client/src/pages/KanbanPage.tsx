@@ -20,8 +20,9 @@ import {
 } from '@dnd-kit/sortable';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { KanbanSquare, Flag, Loader2 } from 'lucide-react';
+import { KanbanSquare, Flag } from 'lucide-react';
 import { clsx } from 'clsx';
+import { KanbanSkeleton } from '../components/common/SkeletonScreens';
 
 interface Initiative {
     id: string;
@@ -214,11 +215,7 @@ export const KanbanPage = () => {
     };
 
     if (loading) {
-        return (
-            <div className="flex h-full items-center justify-center bg-[var(--bg-primary)]">
-                <Loader2 className="animate-spin text-[#E10600] w-8 h-8" />
-            </div>
-        );
+        return <KanbanSkeleton />;
     }
 
     return (

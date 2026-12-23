@@ -3,10 +3,11 @@ import { useAuth } from '../context/AuthContext';
 import { useYear } from '../context/YearContext';
 import { useArea } from '../context/AreaContext';
 import API_URL from '../config/api';
-import { Users, AlertTriangle, CheckCircle2, TrendingUp, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
+import { Users, AlertTriangle, CheckCircle2, TrendingUp, Calendar as CalendarIcon } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { clsx } from 'clsx';
+import { CapacitySkeleton } from '../components/common/SkeletonScreens';
 
 interface Initiative {
     id: string;
@@ -123,9 +124,7 @@ export const CapacityPage = () => {
             </div>
 
             {loading ? (
-                <div className="flex-1 flex items-center justify-center">
-                    <Loader2 className="animate-spin text-indigo-500" size={32} />
-                </div>
+                <CapacitySkeleton />
             ) : developerData.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-gray-500 bg-white dark:bg-[#1A2332] rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm">
                     <Users size={48} className="mb-4 opacity-20" />

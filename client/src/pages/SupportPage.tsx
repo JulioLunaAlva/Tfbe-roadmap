@@ -5,6 +5,7 @@ import { useArea } from '../context/AreaContext';
 import API_URL from '../config/api';
 import { SupportModal, type SupportItem } from '../components/support/SupportModal';
 import { Plus, Edit2, Trash2, LifeBuoy } from 'lucide-react';
+import { SupportColumnSkeleton } from '../components/common/SkeletonScreens';
 
 const COLUMNS = ['BE', 'D&A', 'BE & D&A', 'BE & TERCEROS'];
 
@@ -121,7 +122,7 @@ export const SupportPage = () => {
                             {/* Cards Container */}
                             <div className="p-3 flex-1 overflow-y-auto space-y-3">
                                 {loading ? (
-                                    <div className="flex justify-center py-4"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div></div>
+                                    <SupportColumnSkeleton />
                                 ) : (
                                     items
                                         .filter(i => i.responsible === col)

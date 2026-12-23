@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { X, Send, Trash2, MessageCircle, Clock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API_URL from '../../config/api';
+import { DrawerListSkeleton } from '../common/SkeletonScreens';
 
 interface Comment {
     id: string;
@@ -199,9 +200,7 @@ export const CommentsDrawer = ({ isOpen, onClose, initiativeId, initiativeName }
                 {/* Comments list */}
                 <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-3 space-y-3 custom-scrollbar">
                     {loading ? (
-                        <div className="flex items-center justify-center h-32">
-                            <div className="animate-spin rounded-full h-6 w-6 border-2 border-indigo-500 border-t-transparent" />
-                        </div>
+                        <DrawerListSkeleton items={4} />
                     ) : comments.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-40 text-gray-400 dark:text-gray-500">
                             <MessageCircle size={32} className="mb-2 opacity-50" />

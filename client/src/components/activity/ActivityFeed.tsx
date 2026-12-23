@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Bell, Clock, Zap, Trash2, Edit3, PlusCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import API_URL from '../../config/api';
+import { DrawerListSkeleton } from '../common/SkeletonScreens';
 
 interface ActivityItem {
     id: string;
@@ -145,9 +146,7 @@ export const ActivityFeed = () => {
                     {/* Activity List */}
                     <div className="max-h-80 overflow-y-auto custom-scrollbar">
                         {loading ? (
-                            <div className="flex items-center justify-center h-24">
-                                <div className="animate-spin rounded-full h-5 w-5 border-2 border-indigo-500 border-t-transparent" />
-                            </div>
+                            <DrawerListSkeleton items={4} />
                         ) : activities.length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-24 text-gray-400 dark:text-gray-500">
                                 <Bell size={20} className="mb-1 opacity-50" />

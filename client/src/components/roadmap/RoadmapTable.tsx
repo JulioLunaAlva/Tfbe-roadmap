@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { ChevronDown, ChevronRight, Star, Trash2, Pencil, Flag, CheckCircle, Lightbulb, GripVertical, MessageCircle, FileDown, FileSpreadsheet, Zap, PauseCircle } from 'lucide-react';
 import {
     DndContext,
@@ -32,6 +32,7 @@ import { RoadmapFilters } from './RoadmapFilters';
 import { RoadmapLegend } from './RoadmapLegend';
 import { TagsEditor } from './TagsEditor';
 import { CommentsDrawer } from '../comments/CommentsDrawer';
+import { RoadmapTableSkeleton } from '../common/SkeletonScreens';
 import { CALENDAR_SCHEMA, flatWeeks, getCurrentWeekNumber } from '../../utils/calendarConstants';
 import { exportRoadmapToExcel } from '../../utils/exportRoadmap';
 import { useNavigate } from 'react-router-dom';
@@ -110,6 +111,70 @@ const getComplexityColor = (complexity?: string) => {
     return 'bg-[#E8F5E9] text-[#166534] dark:bg-[#163C28] dark:text-[#86EFAC]';
 };
 
+const PhaseProgressInput = ({
+    value,
+    disabled,
+    onChangeValue,
+    onFlush,
+}: {
+    value: number;
+    disabled: boolean;
+    onChangeValue: (val: number) => void;
+    onFlush: (val: number) => void;
+}) => {
+    const [draft, setDraft] = useState<string>(String(value ?? 0));
+    const isFocusedRef = useRef(false);
+
+    useEffect(() => {
+        if (!isFocusedRef.current) {
+            setDraft(String(value ?? 0));
+        }
+    }, [value]);
+
+    const parseAndClamp = (raw: string): number | null => {
+        if (raw.trim() === '') return null;
+        const n = Number(raw);
+        if (Number.isNaN(n)) return null;
+        return Math.max(0, Math.min(100, Math.round(n)));
+    };
+
+    return (
+        <input
+            type="number"
+            min="0"
+            max="100"
+            className="w-12 text-center border border-[var(--border-color)] rounded text-[10px] p-0.5 focus:ring-1 focus:ring-indigo-500 bg-transparent text-[var(--text-primary)] font-mono tabular-nums"
+            value={draft}
+            onFocus={(e) => {
+                isFocusedRef.current = true;
+                e.currentTarget.select();
+            }}
+            onChange={(e) => {
+                const raw = e.target.value;
+                setDraft(raw);
+                const parsed = parseAndClamp(raw);
+                if (parsed !== null) {
+                    onChangeValue(parsed);
+                }
+            }}
+            onBlur={() => {
+                isFocusedRef.current = false;
+                const parsed = parseAndClamp(draft);
+                const finalVal = parsed !== null ? parsed : (value ?? 0);
+                setDraft(String(finalVal));
+                onFlush(finalVal);
+            }}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                    e.currentTarget.blur();
+                }
+            }}
+            disabled={disabled}
+            readOnly={disabled}
+        />
+    );
+};
+
 const SortableInitiativeRow = ({
     initiative,
     idx,
@@ -135,6 +200,7 @@ const SortableInitiativeRow = ({
     getStatusName,
     getProgressColor,
     handlePhaseProgressUpdate,
+    flushPhaseProgressUpdate,
     CALENDAR_SCHEMA
 }: any) => {
     const {
@@ -363,15 +429,11 @@ const SortableInitiativeRow = ({
                         </td>
                         <td className="bg-[var(--bg-tertiary)] dark:bg-[#111827] border-r border-[var(--border-color)]"></td>
                         <td className="px-2 py-1 text-[10px] border-r border-[var(--border-color)] text-center font-bold bg-[var(--bg-tertiary)] dark:bg-[#111827]">
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                className="w-12 text-center border-[var(--border-color)] rounded text-[10px] p-0.5 focus:ring-1 focus:ring-indigo-500 bg-transparent text-[var(--text-primary)]"
+                            <PhaseProgressInput
                                 value={phase.progress || 0}
-                                onChange={(e) => handlePhaseProgressUpdate(initiative.id, phase.id, phase.phase_id, parseInt(e.target.value))}
                                 disabled={user?.role === 'viewer'}
-                                readOnly={user?.role === 'viewer'}
+                                onChangeValue={(clamped) => handlePhaseProgressUpdate(initiative.id, phase.id, phase.phase_id, clamped)}
+                                onFlush={(clamped) => flushPhaseProgressUpdate(initiative.id, phase.id, phase.phase_id, clamped)}
                             />
                             <span className="ml-0.5">%</span>
                         </td>
@@ -488,6 +550,7 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
         }
     };
 
+    // Single parallel batch load: Initiatives + Milestones + Weekly Progress (3 requests total instead of 115+)
     useEffect(() => {
         let cancelled = false;
         const load = async () => {
@@ -496,16 +559,47 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
             setMilestones({});
             setProgressMap({});
             try {
-                const res = await fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                const data = await res.json();
-                if (!cancelled) {
-                    setInitiatives(Array.isArray(data) ? data : []);
+                const headers = { Authorization: `Bearer ${token}` };
+                const [initsRes, msRes, progRes] = await Promise.all([
+                    fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, { headers }),
+                    fetch(`${API_URL}/api/milestones?year=${year}${areaQueryParam}`, { headers }),
+                    fetch(`${API_URL}/api/progress?year=${year}${areaQueryParam}`, { headers }),
+                ]);
+
+                const [initsData, msData, progData] = await Promise.all([
+                    initsRes.ok ? initsRes.json() : [],
+                    msRes.ok ? msRes.json() : [],
+                    progRes.ok ? progRes.json() : [],
+                ]);
+
+                if (cancelled) return;
+
+                setInitiatives(Array.isArray(initsData) ? initsData : []);
+
+                const msMap: Record<string, Milestone[]> = {};
+                if (Array.isArray(msData)) {
+                    for (const m of msData) {
+                        if (!msMap[m.initiative_id]) msMap[m.initiative_id] = [];
+                        msMap[m.initiative_id].push(m);
+                    }
                 }
+                setMilestones(msMap);
+
+                const allP: Record<string, Progress> = {};
+                if (Array.isArray(progData)) {
+                    for (const p of progData) {
+                        const key = `${p.initiative_id}-${p.phase_id === null ? 0 : p.phase_id}-${p.week_number}`;
+                        allP[key] = p;
+                    }
+                }
+                setProgressMap(allP);
             } catch (e) {
                 console.error(e);
-                if (!cancelled) setInitiatives([]);
+                if (!cancelled) {
+                    setInitiatives([]);
+                    setMilestones({});
+                    setProgressMap({});
+                }
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -513,55 +607,6 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
         if (token) load();
         return () => { cancelled = true; };
     }, [token, year, areaQueryParam, activeArea?.id]);
-
-    // Fetch Milestones (scoped by year)
-    useEffect(() => {
-        if (!token || initiatives.length === 0) {
-            setMilestones({});
-            return;
-        }
-        let cancelled = false;
-        const fetchAll = async () => {
-            const msMap: Record<string, Milestone[]> = {};
-            await Promise.all(initiatives.map(async (init) => {
-                try {
-                    const res = await fetch(`${API_URL}/api/milestones/${init.id}?year=${year}`, { headers: { Authorization: `Bearer ${token}` } });
-                    const data = await res.json();
-                    if (Array.isArray(data)) msMap[init.id] = data;
-                } catch (e) { console.error(e); }
-            }));
-            if (!cancelled) setMilestones(msMap);
-        };
-        fetchAll();
-        return () => { cancelled = true; };
-    }, [initiatives, token, year]);
-
-    // Load progress (scoped by year)
-    useEffect(() => {
-        if (!token || initiatives.length === 0) {
-            setProgressMap({});
-            return;
-        }
-        let cancelled = false;
-        const fetchAllProgress = async () => {
-            const allP: Record<string, Progress> = {};
-            await Promise.all(initiatives.map(async (init) => {
-                try {
-                    const res = await fetch(`${API_URL}/api/progress/${init.id}?year=${year}`, { headers: { Authorization: `Bearer ${token}` } });
-                    const data: Progress[] = await res.json();
-                    if (Array.isArray(data)) {
-                        data.forEach(p => {
-                            const key = `${p.initiative_id}-${p.phase_id === null ? 0 : p.phase_id}-${p.week_number}`;
-                            allP[key] = p;
-                        });
-                    }
-                } catch (e) { console.error(e); }
-            }));
-            if (!cancelled) setProgressMap(allP);
-        };
-        fetchAllProgress();
-        return () => { cancelled = true; };
-    }, [initiatives, token, year]);
 
 
     const handleContextMenu = (e: React.MouseEvent, initId: string, week: number) => {
@@ -844,7 +889,80 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
     );
     const todayFormatted = useMemo(() => new Date().toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }), []);
 
-    const handlePhaseProgressUpdate = async (initId: string, phaseRowId: string, phaseId: number, val?: number, note?: string) => {
+    // Subtle inline toast for save feedback/errors (replaces jarring alert popups)
+    const [saveToast, setSaveToast] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+    const toastTimerRef = useRef<number | null>(null);
+    const showToast = useCallback((type: 'error' | 'success', text: string) => {
+        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        setSaveToast({ type, text });
+        toastTimerRef.current = window.setTimeout(() => setSaveToast(null), 3500);
+    }, []);
+
+    // Debounced, version-safe phase progress persistence (prevents race conditions & request storms)
+    const phaseTimersRef = useRef<Record<string, number>>({});
+    const phaseVersionsRef = useRef<Record<string, number>>({});
+    const kpiRefreshTimerRef = useRef<number | null>(null);
+
+    const scheduleKpiRefresh = useCallback(() => {
+        if (!onDataChange) return;
+        if (kpiRefreshTimerRef.current) window.clearTimeout(kpiRefreshTimerRef.current);
+        kpiRefreshTimerRef.current = window.setTimeout(() => {
+            onDataChange();
+        }, 500);
+    }, [onDataChange]);
+
+    useEffect(() => {
+        return () => {
+            Object.values(phaseTimersRef.current).forEach(t => window.clearTimeout(t));
+            if (kpiRefreshTimerRef.current) window.clearTimeout(kpiRefreshTimerRef.current);
+            if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        };
+    }, []);
+
+    const persistPhasePatch = useCallback(async (initId: string, phaseId: number, val?: number, note?: string) => {
+        const key = `${initId}-${phaseId}`;
+        const version = (phaseVersionsRef.current[key] || 0) + 1;
+        phaseVersionsRef.current[key] = version;
+
+        const payload: any = {};
+        if (val !== undefined) payload.progress = Math.max(0, Math.min(100, Math.round(val)));
+        if (note !== undefined) payload.notes = note;
+
+        try {
+            const r = await fetch(`${API_URL}/api/initiatives/${initId}/phases/${phaseId}/progress`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            // Ignore stale response if user already made a newer edit on this phase
+            if (phaseVersionsRef.current[key] !== version) return;
+
+            if (!r.ok) {
+                const errData = await r.json().catch(() => ({}));
+                console.error('Error updating phase progress:', errData);
+                showToast('error', errData.error || 'No se pudo guardar el avance de la fase. Reintentando sincronización...');
+                fetchInitiatives();
+                return;
+            }
+
+            const result = await r.json().catch(() => null);
+            if (result && typeof result.progress === 'number') {
+                setInitiatives(prev => prev.map(i => (i.id === initId ? { ...i, progress: result.progress } : i)));
+            }
+            scheduleKpiRefresh();
+        } catch (error) {
+            if (phaseVersionsRef.current[key] !== version) return;
+            console.error(error);
+            showToast('error', 'Error de conexión al guardar la fase.');
+            fetchInitiatives();
+        }
+    }, [token, scheduleKpiRefresh, showToast]);
+
+    const applyOptimisticPhaseUpdate = useCallback((initId: string, phaseRowId: string, val?: number, note?: string) => {
         setInitiatives(prev => prev.map(i => {
             if (i.id === initId) {
                 const newPhases = i.phases.map(p => {
@@ -869,36 +987,49 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
             }
             return i;
         }));
+    }, []);
 
-        try {
-            const payload: any = {};
-            if (val !== undefined) payload.progress = val;
-            if (note !== undefined) payload.notes = note;
+    const handlePhaseProgressUpdate = useCallback((initId: string, phaseRowId: string, phaseId: number, val?: number, note?: string) => {
+        const clampedVal = val !== undefined && !Number.isNaN(val) ? Math.max(0, Math.min(100, Math.round(val))) : undefined;
+        applyOptimisticPhaseUpdate(initId, phaseRowId, clampedVal, note);
 
-            const r = await fetch(`${API_URL}/api/initiatives/${initId}/phases/${phaseId}/progress`, {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(payload)
-            });
-            if (!r.ok) {
-                const errData = await r.json().catch(() => ({}));
-                console.error('Error updating phase progress:', errData);
-                alert('No se pudo guardar el cambio en la fase. Verifique su conexión o permisos.');
-            } else {
-                onDataChange?.();
-            }
-        } catch (error) {
-            console.error(error);
-            alert('Error de conexión al intentar guardar la fase.');
+        const key = `${initId}-${phaseId}`;
+        if (phaseTimersRef.current[key]) {
+            window.clearTimeout(phaseTimersRef.current[key]);
         }
-    };
+
+        // Notes are saved via explicit button click -> save immediately; numeric progress -> debounce 450ms
+        if (note !== undefined && clampedVal === undefined) {
+            persistPhasePatch(initId, phaseId, undefined, note);
+        } else if (clampedVal !== undefined) {
+            phaseTimersRef.current[key] = window.setTimeout(() => {
+                delete phaseTimersRef.current[key];
+                persistPhasePatch(initId, phaseId, clampedVal, note);
+            }, 450);
+        }
+    }, [applyOptimisticPhaseUpdate, persistPhasePatch]);
+
+    const flushPhaseProgressUpdate = useCallback((initId: string, phaseRowId: string, phaseId: number, val: number) => {
+        const key = `${initId}-${phaseId}`;
+        if (phaseTimersRef.current[key]) {
+            window.clearTimeout(phaseTimersRef.current[key]);
+            delete phaseTimersRef.current[key];
+            const clampedVal = Math.max(0, Math.min(100, Math.round(val)));
+            applyOptimisticPhaseUpdate(initId, phaseRowId, clampedVal, undefined);
+            persistPhasePatch(initId, phaseId, clampedVal, undefined);
+        }
+    }, [applyOptimisticPhaseUpdate, persistPhasePatch]);
 
     const handleSaveBulkProgress = async (val: number, comment: string) => {
         if (!multiEditPopover) return;
         const { initiativeId, phaseId, weeks } = multiEditPopover;
+
+        // Snapshot previous values for rollback on error
+        const previousSnapshot: Record<string, Progress | undefined> = {};
+        weeks.forEach(w => {
+            const key = `${initiativeId}-${phaseId}-${w}`;
+            previousSnapshot[key] = progressMap[key];
+        });
 
         // Optimistic UI update
         setProgressMap(prev => {
@@ -918,38 +1049,56 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
             return newMap;
         });
 
-        // Backend Update
+        // Single atomic bulk API call (1 transaction instead of N parallel requests)
         try {
-            const saves = weeks.map(w =>
-                fetch(`${API_URL}/api/progress`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        initiative_id: initiativeId,
-                        phase_id: phaseId === 0 ? null : phaseId,
-                        year,
-                        week_number: w,
-                        progress_value: val,
-                        comment
-                    })
+            const res = await fetch(`${API_URL}/api/progress/bulk`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    initiative_id: initiativeId,
+                    phase_id: phaseId === 0 ? null : phaseId,
+                    year,
+                    weeks,
+                    progress_value: val,
+                    comment
                 })
-            );
+            });
 
-            const responses = await Promise.all(saves);
-            const failed = responses.find(r => !r.ok);
-            if (failed) {
-                const errData = await failed.json().catch(() => ({}));
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
                 throw new Error(errData.error || 'Error al guardar el progreso múltiple');
+            }
+
+            const savedRows: Progress[] = await res.json();
+            if (Array.isArray(savedRows)) {
+                setProgressMap(prev => {
+                    const next = { ...prev };
+                    savedRows.forEach(saved => {
+                        const key = `${saved.initiative_id}-${saved.phase_id === null ? 0 : saved.phase_id}-${saved.week_number}`;
+                        next[key] = saved;
+                    });
+                    return next;
+                });
             }
 
             setMultiEditPopover(null);
             setSelectedCells([]);
         } catch (error: any) {
             console.error('Error in bulk saving progress:', error);
-            alert(`Hubo un error al guardar o limpiar el progreso múltiple: ${error.message || error}`);
+            // Rollback optimistic update on failure
+            setProgressMap(prev => {
+                const rolledBack = { ...prev };
+                weeks.forEach(w => {
+                    const key = `${initiativeId}-${phaseId}-${w}`;
+                    if (previousSnapshot[key]) rolledBack[key] = previousSnapshot[key]!;
+                    else delete rolledBack[key];
+                });
+                return rolledBack;
+            });
+            showToast('error', `No se pudo guardar el rango de semanas: ${error.message || 'Error de conexión'}`);
         }
     };
 
@@ -998,6 +1147,25 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
     const handleSaveProgress = async (val: number, comment: string) => {
         if (!editingCell) return;
         const { initiativeId, phaseId, week } = editingCell;
+        const cellKey = `${initiativeId}-${phaseId}-${week}`;
+        const previousVal = progressMap[cellKey];
+
+        // Optimistic update so coloring feels instant
+        setProgressMap(prev => {
+            const next = {
+                ...prev,
+                [cellKey]: {
+                    initiative_id: initiativeId,
+                    phase_id: phaseId,
+                    week_number: week,
+                    progress_value: val,
+                    comment,
+                    year,
+                },
+            };
+            checkStatusThreshold(initiativeId, val, next);
+            return next;
+        });
 
         try {
             const res = await fetch(`${API_URL}/api/progress`, {
@@ -1021,15 +1189,18 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
             }
             const saved: Progress = await res.json();
             const key = `${saved.initiative_id}-${saved.phase_id === null ? 0 : saved.phase_id}-${saved.week_number}`;
-            
-            setProgressMap(prev => {
-                const newMap = { ...prev, [key]: saved };
-                checkStatusThreshold(initiativeId, val, newMap);
-                return newMap;
-            });
+
+            setProgressMap(prev => ({ ...prev, [key]: saved }));
         } catch (e: any) {
             console.error('Error saving progress:', e);
-            alert(`Error al guardar el progreso: ${e.message || e}`);
+            // Rollback on failure
+            setProgressMap(prev => {
+                const next = { ...prev };
+                if (previousVal) next[cellKey] = previousVal;
+                else delete next[cellKey];
+                return next;
+            });
+            showToast('error', `Error al guardar la semana ${week}: ${e.message || 'Error de conexión'}`);
         }
     };
 
@@ -1351,7 +1522,7 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
     );
 
 
-    if (loading && initiatives.length === 0) return <div className="p-10 text-center text-[var(--text-secondary)]">Cargando roadmap...</div>;
+    if (loading && initiatives.length === 0) return <RoadmapTableSkeleton />;
 
     return (
         <div className="flex flex-col space-y-2">
@@ -1606,6 +1777,7 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
                                         getStatusName={getStatusName}
                                         getProgressColor={getProgressColor}
                                         handlePhaseProgressUpdate={handlePhaseProgressUpdate}
+                                        flushPhaseProgressUpdate={flushPhaseProgressUpdate}
                                         CALENDAR_SCHEMA={CALENDAR_SCHEMA}
                                     />
                                 ))}
@@ -1666,6 +1838,20 @@ export const RoadmapTable = ({ onDataChange }: { onDataChange?: () => void }) =>
 
             </div>
             {isCreateModalOpen && <CreateInitiativeModal onClose={() => setIsCreateModalOpen(false)} onSave={() => { alert('¡Iniciativa creada exitosamente!'); fetchInitiatives(); onDataChange?.(); }} />}
+
+            {/* Subtle non-blocking save toast */}
+            {saveToast && (
+                <div
+                    className={clsx(
+                        'fixed bottom-5 right-5 z-[100] px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2',
+                        saveToast.type === 'error'
+                            ? 'bg-red-50 dark:bg-red-950/90 text-red-700 dark:text-red-200 border-red-200 dark:border-red-800'
+                            : 'bg-emerald-50 dark:bg-emerald-950/90 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                    )}
+                >
+                    <span>{saveToast.text}</span>
+                </div>
+            )}
 
             {/* Comments Drawer */}
             <CommentsDrawer

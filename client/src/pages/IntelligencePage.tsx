@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useYear } from '../context/YearContext';
 import { useArea } from '../context/AreaContext';
 import { AiInsightDrawer } from '../components/ai/AiInsightDrawer';
+import { IntelligenceSummarySkeleton, IntelligenceListSkeleton } from '../components/common/SkeletonScreens';
 import API_URL from '../config/api';
 
 interface Initiative {
@@ -214,12 +215,7 @@ export const IntelligencePage = () => {
                             )}
 
                             {/* Loading */}
-                            {loadingSummary && (
-                                <div className="flex flex-col items-center justify-center py-12 gap-3">
-                                    <Loader2 size={28} className="text-[#E10600] animate-spin" />
-                                    <p className="text-sm text-[var(--text-tertiary)]">Gemini está procesando el portafolio...</p>
-                                </div>
-                            )}
+                            {loadingSummary && <IntelligenceSummarySkeleton />}
 
                             {/* Error */}
                             {summaryError && (
@@ -295,7 +291,7 @@ export const IntelligencePage = () => {
                         </div>
                         <div className="p-3 space-y-1 overflow-y-auto custom-scrollbar max-h-[500px]">
                             {loadingInitiatives ? (
-                                <div className="flex justify-center py-8"><Loader2 size={20} className="animate-spin text-gray-500" /></div>
+                                <IntelligenceListSkeleton />
                             ) : initiatives.length === 0 ? (
                                 <p className="text-center text-sm text-[var(--text-tertiary)] py-8">Sin iniciativas para {year}</p>
                             ) : (

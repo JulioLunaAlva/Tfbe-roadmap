@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Pencil, Users, Building2, X, Save, UserPlus, UserMinus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useArea, type BusinessArea } from '../context/AreaContext';
+import { AreasGridSkeleton } from '../components/common/SkeletonScreens';
 import API_URL from '../config/api';
 import { clsx } from 'clsx';
 
@@ -233,9 +234,7 @@ export const AreasAdminPage: React.FC = () => {
             </div>
 
             {loading ? (
-                <div className="flex items-center justify-center py-20">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500" />
-                </div>
+                <AreasGridSkeleton />
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {areas.map(area => (

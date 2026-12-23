@@ -7,6 +7,7 @@ import {
     TrendingUp, CheckCircle2, Zap, AlertTriangle,
     BarChart3, Award, Building2
 } from 'lucide-react';
+import { RoadmapKPIsSkeleton } from '../common/SkeletonScreens';
 
 interface KPIData {
     total: number;
@@ -185,15 +186,7 @@ export const RoadmapKPIs = ({ refreshTrigger = 0 }: { refreshTrigger?: number })
     }, [data]);
 
     if (loading || !data) {
-        return (
-            <div className="w-full overflow-x-auto pb-2 -mx-2 px-2 scrollbar-hide">
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2 min-w-[760px] lg:min-w-0">
-                    {Array.from({ length: 7 }).map((_, i) => (
-                        <div key={i} className="h-[76px] rounded-xl bg-zinc-100 dark:bg-[#161B22] animate-pulse border border-zinc-200 dark:border-white/[0.07]" />
-                    ))}
-                </div>
-            </div>
-        );
+        return <RoadmapKPIsSkeleton />;
     }
 
     return (

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useYear } from '../context/YearContext';
 import { useArea } from '../context/AreaContext';
 import API_URL from '../config/api';
+import { RisksSkeleton } from '../components/common/SkeletonScreens';
 
 interface Risk {
     id: string;
@@ -155,7 +156,7 @@ export const RisksPage = () => {
     };
 
     if (loading) {
-        return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-2 border-indigo-500 border-t-transparent" /></div>;
+        return <RisksSkeleton />;
     }
 
     return (

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { AdminTableRowsSkeleton } from '../components/common/SkeletonScreens';
 import API_URL from '../config/api';
 import { Plus, Edit2, Trash2, Key, Shield, User as UserIcon, X, Save, AlertTriangle, RefreshCw } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -235,14 +236,7 @@ const normalizePages = (pages?: string[]) => {
                         </thead>
                         <tbody className="divide-y divide-[var(--border-color)]">
                             {isLoading ? (
-                                <tr>
-                                    <td colSpan={3} className="px-6 py-8 text-center text-[var(--text-secondary)]">
-                                        <div className="flex justify-center items-center gap-2">
-                                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#E10600]"></div>
-                                            Cargando usuarios...
-                                        </div>
-                                    </td>
-                                </tr>
+                                <AdminTableRowsSkeleton rows={5} />
                             ) : users.length === 0 ? (
                                 <tr>
                                     <td colSpan={3} className="px-6 py-8 text-center text-[var(--text-secondary)]">No hay usuarios registrados.</td>

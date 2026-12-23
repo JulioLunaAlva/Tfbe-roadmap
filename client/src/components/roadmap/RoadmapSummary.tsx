@@ -4,12 +4,14 @@ import { useYear } from '../../context/YearContext';
 import { useArea } from '../../context/AreaContext';
 import API_URL from '../../config/api';
 import { ChevronDown, ChevronUp, Layers } from 'lucide-react';
+import { RoadmapSummarySkeleton } from '../common/SkeletonScreens';
 
 export const RoadmapSummary = ({ refreshTrigger = 0 }: { refreshTrigger?: number }) => {
     const { token } = useAuth();
     const { year } = useYear();
     const { areaQueryParam, activeArea } = useArea();
     const [initiatives, setInitiatives] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
     const [isExpanded, setIsExpanded] = useState<boolean>(() => {
         const saved = localStorage.getItem('roadmap_summary_expanded');
         return saved !== null ? saved === 'true' : true;
@@ -18,14 +20,23 @@ export const RoadmapSummary = ({ refreshTrigger = 0 }: { refreshTrigger?: number
     useEffect(() => {
         if (!token) return;
         let cancelled = false;
+        setLoading(true);
         fetch(`${API_URL}/api/initiatives?year=${year}${areaQueryParam}`, { headers: { Authorization: `Bearer ${token}` } })
             .then(res => res.json())
             .then(data => {
-                if (!cancelled) setInitiatives(Array.isArray(data) ? data : []);
+                if (!cancelled) {
+                    setInitiatives(Array.isArray(data) ? data : []);
+                    setLoading(false);
+                }
             })
-            .catch(console.error);
+            .catch(err => {
+                console.error(err);
+                if (!cancelled) setLoading(false);
+            });
         return () => { cancelled = true; };
     }, [token, year, areaQueryParam, activeArea?.id, refreshTrigger]);
+
+    if (loading) return <RoadmapSummarySkeleton />;
 
     const toggleExpanded = () => {
         setIsExpanded(prev => {

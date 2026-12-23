@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { query } from '../db';
+import { query, withTransaction } from '../db';
 import { authenticateToken, requireRole } from '../middleware';
 import { areaScope, canAccessArea } from '../access';
 import { isUuid } from '../validation';
@@ -85,53 +85,51 @@ router.post('/', authenticateToken, requireRole('editor'), async (req: Request, 
             return res.status(403).json({ error: 'No tienes acceso a este espacio de trabajo' });
         }
 
-        await query('BEGIN');
-
-        // Insert Initiative
-        const resInit = await query(
-            `INSERT INTO initiatives (name, area, champion, transformation_lead, developer_owner, complexity, is_top_priority, is_key_initiative, year, notes, status, start_date, end_date, progress, value, methodology_type, tags, business_area_id) 
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING *`,
-            [name, area, champion, transformation_lead, req.body.developer_owner, complexity, is_top_priority || false, is_key_initiative || false, normalizedYear, notes, status, start_date, end_date, progress || 0, value, methodology, tags || [], business_area_id || null]
-        );
-        const initiative = resInit.rows[0];
-
-        // Insert Default Phases based on Methodology
-        const phasesRes = await query('SELECT id, default_order FROM phases WHERE methodology = $1 ORDER BY default_order', [methodology]);
-
-        // Fallback if no phases found for methodology (should not happen with correct migration)
-        if (phasesRes.rows.length === 0) {
-            console.warn(`No phases found for methodology: ${methodology}`);
-        }
-
-        for (const phase of phasesRes.rows) {
-            await query(
-                `INSERT INTO initiative_phases (initiative_id, phase_id, is_active, custom_order)
-                 VALUES ($1, $2, true, $3)`,
-                [initiative.id, phase.id, phase.default_order]
+        const initiative = await withTransaction(async (txQuery) => {
+            // Insert Initiative
+            const resInit = await txQuery(
+                `INSERT INTO initiatives (name, area, champion, transformation_lead, developer_owner, complexity, is_top_priority, is_key_initiative, year, notes, status, start_date, end_date, progress, value, methodology_type, tags, business_area_id) 
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING *`,
+                [name, area, champion, transformation_lead, req.body.developer_owner, complexity, is_top_priority || false, is_key_initiative || false, normalizedYear, notes, status, start_date, end_date, progress || 0, value, methodology, tags || [], business_area_id || null]
             );
-        }
+            const created = resInit.rows[0];
 
-        // Insert Technologies if provided
-        if (technologies && Array.isArray(technologies)) {
-            for (const techName of technologies) {
-                let tId;
-                const techRes = await query('SELECT id FROM technologies WHERE name = $1', [techName]);
-                if (techRes.rows.length > 0) {
-                    tId = techRes.rows[0].id;
-                } else {
-                    const newTech = await query('INSERT INTO technologies (name) VALUES ($1) RETURNING id', [techName]);
-                    tId = newTech.rows[0].id;
-                }
+            // Insert Default Phases based on Methodology
+            const phasesRes = await txQuery('SELECT id, default_order FROM phases WHERE methodology = $1 ORDER BY default_order', [methodology]);
+            if (phasesRes.rows.length === 0) {
+                console.warn(`No phases found for methodology: ${methodology}`);
+            }
 
-                await query(
-                    'INSERT INTO initiative_technologies (initiative_id, technology_id) VALUES ($1, $2)',
-                    [initiative.id, tId]
+            for (const phase of phasesRes.rows) {
+                await txQuery(
+                    `INSERT INTO initiative_phases (initiative_id, phase_id, is_active, custom_order)
+                     VALUES ($1, $2, true, $3)`,
+                    [created.id, phase.id, phase.default_order]
                 );
             }
-        }
 
-        await query('COMMIT');
-        
+            // Insert Technologies if provided
+            if (technologies && Array.isArray(technologies)) {
+                for (const techName of technologies) {
+                    let tId;
+                    const techRes = await txQuery('SELECT id FROM technologies WHERE name = $1', [techName]);
+                    if (techRes.rows.length > 0) {
+                        tId = techRes.rows[0].id;
+                    } else {
+                        const newTech = await txQuery('INSERT INTO technologies (name) VALUES ($1) RETURNING id', [techName]);
+                        tId = newTech.rows[0].id;
+                    }
+
+                    await txQuery(
+                        'INSERT INTO initiative_technologies (initiative_id, technology_id) VALUES ($1, $2)',
+                        [created.id, tId]
+                    );
+                }
+            }
+
+            return created;
+        });
+
         // Log Activity
         await logActivity((req as any).user?.id, 'Creó Iniciativa', initiative.id, {
             name: initiative.name,
@@ -140,7 +138,6 @@ router.post('/', authenticateToken, requireRole('editor'), async (req: Request, 
 
         res.status(201).json(initiative);
     } catch (err) {
-        await query('ROLLBACK');
         console.error(err);
         res.status(500).json({ error: 'Failed to create initiative' });
     }
@@ -162,71 +159,66 @@ router.put('/:id', authenticateToken, requireRole('editor'), async (req: Request
     }
 
     try {
-        await query('BEGIN');
+        const updatedRow = await withTransaction(async (txQuery) => {
+            // Check current methodology to detect change
+            const currentInitRes = await txQuery('SELECT methodology_type FROM initiatives WHERE id = $1', [id]);
+            const currentMethodology = currentInitRes.rows[0]?.methodology_type || 'Hibrida';
+            const newMethodology = methodology_type || currentMethodology;
 
-        // Check current methodology to detect change
-        const currentInitRes = await query('SELECT methodology_type FROM initiatives WHERE id = $1', [id]);
-        const currentMethodology = currentInitRes.rows[0]?.methodology_type || 'Hibrida';
-        const newMethodology = methodology_type || currentMethodology;
+            const parsedYear = year !== undefined && year !== null && year !== '' ? Number(year) : null;
+            const normalizedYear = parsedYear && Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100 ? parsedYear : null;
 
-        const parsedYear = year !== undefined && year !== null && year !== '' ? Number(year) : null;
-        const normalizedYear = parsedYear && Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100 ? parsedYear : null;
+            const result = await txQuery(
+                'UPDATE initiatives SET name = $1, area = $2, champion = $3, transformation_lead = $4, developer_owner = $5, complexity = $6, status = $7, start_date = $8, end_date = $9, progress = $10, notes = $11, is_top_priority = $12, is_key_initiative = $13, year = COALESCE($14, year), value = $15, methodology_type = $16, tags = $17, business_area_id = COALESCE($18, business_area_id) WHERE id = $19 RETURNING *',
+                [name, area, champion, transformation_lead, req.body.developer_owner, complexity, status, start_date, end_date, progress, notes, is_top_priority, is_key_initiative, normalizedYear, normalizedValue, newMethodology, tags || [], business_area_id || null, id]
+            );
 
-        const result = await query(
-            'UPDATE initiatives SET name = $1, area = $2, champion = $3, transformation_lead = $4, developer_owner = $5, complexity = $6, status = $7, start_date = $8, end_date = $9, progress = $10, notes = $11, is_top_priority = $12, is_key_initiative = $13, year = COALESCE($14, year), value = $15, methodology_type = $16, tags = $17, business_area_id = COALESCE($18, business_area_id) WHERE id = $19 RETURNING *',
-            [name, area, champion, transformation_lead, req.body.developer_owner, complexity, status, start_date, end_date, progress, notes, is_top_priority, is_key_initiative, normalizedYear, normalizedValue, newMethodology, tags || [], business_area_id || null, id]
-        );
+            // If methodology changed, replace phases
+            if (newMethodology !== currentMethodology) {
+                console.log(`Methodology changed from ${currentMethodology} to ${newMethodology}. Resetting phases.`);
 
-        // If methodology changed, replace phases
-        if (newMethodology !== currentMethodology) {
-            console.log(`Methodology changed from ${currentMethodology} to ${newMethodology}. Resetting phases.`);
+                await txQuery('DELETE FROM initiative_phases WHERE initiative_id = $1', [id]);
 
-            // Delete existing phases
-            await query('DELETE FROM initiative_phases WHERE initiative_id = $1', [id]);
-
-            // Insert new phases
-            const phasesRes = await query('SELECT id, default_order FROM phases WHERE methodology = $1 ORDER BY default_order', [newMethodology]);
-            for (const phase of phasesRes.rows) {
-                await query(
-                    `INSERT INTO initiative_phases (initiative_id, phase_id, is_active, custom_order)
-                     VALUES ($1, $2, true, $3)`,
-                    [id, phase.id, phase.default_order]
-                );
-            }
-        }
-
-        if (technologies && Array.isArray(technologies)) {
-            // Delete existing
-            await query('DELETE FROM initiative_technologies WHERE initiative_id = $1', [id]);
-            // Insert new
-            for (const techId of technologies) {
-                let tId;
-                const techRes = await query('SELECT id FROM technologies WHERE name = $1', [techId]);
-                if (techRes.rows.length > 0) {
-                    tId = techRes.rows[0].id;
-                } else {
-                    const newTech = await query('INSERT INTO technologies (name) VALUES ($1) RETURNING id', [techId]);
-                    tId = newTech.rows[0].id;
+                const phasesRes = await txQuery('SELECT id, default_order FROM phases WHERE methodology = $1 ORDER BY default_order', [newMethodology]);
+                for (const phase of phasesRes.rows) {
+                    await txQuery(
+                        `INSERT INTO initiative_phases (initiative_id, phase_id, is_active, custom_order)
+                         VALUES ($1, $2, true, $3)`,
+                        [id, phase.id, phase.default_order]
+                    );
                 }
-
-                await query(
-                    'INSERT INTO initiative_technologies (initiative_id, technology_id) VALUES ($1, $2)',
-                    [id, tId]
-                );
             }
-        }
 
-        await query('COMMIT');
-        
+            if (technologies && Array.isArray(technologies)) {
+                await txQuery('DELETE FROM initiative_technologies WHERE initiative_id = $1', [id]);
+                for (const techId of technologies) {
+                    let tId;
+                    const techRes = await txQuery('SELECT id FROM technologies WHERE name = $1', [techId]);
+                    if (techRes.rows.length > 0) {
+                        tId = techRes.rows[0].id;
+                    } else {
+                        const newTech = await txQuery('INSERT INTO technologies (name) VALUES ($1) RETURNING id', [techId]);
+                        tId = newTech.rows[0].id;
+                    }
+
+                    await txQuery(
+                        'INSERT INTO initiative_technologies (initiative_id, technology_id) VALUES ($1, $2)',
+                        [id, tId]
+                    );
+                }
+            }
+
+            return result.rows[0];
+        });
+
         // Log Activity
         await logActivity((req as any).user?.id, 'Actualizó Iniciativa', id as string, {
             name: name,
             entity_type: 'Iniciativa'
         });
 
-        res.json(result.rows[0]);
+        res.json(updatedRow);
     } catch (err) {
-        await query('ROLLBACK');
         console.error(err);
         res.status(500).json({ error: 'Failed to update' });
     }
@@ -235,47 +227,63 @@ router.put('/:id', authenticateToken, requireRole('editor'), async (req: Request
 // PATCH /api/initiatives/:id/phases/:phaseId/progress
 router.patch('/:id/phases/:phaseId/progress', authenticateToken, requireRole('editor'), async (req: Request, res: Response) => {
     const { id, phaseId } = req.params;
-    const { progress, notes } = req.body; // Accept notes
+    const { progress, notes } = req.body;
+
+    let normalizedProgress: number | undefined;
+    if (progress !== undefined && progress !== null && progress !== '') {
+        const parsed = Number(progress);
+        if (Number.isNaN(parsed)) {
+            return res.status(400).json({ error: 'El porcentaje de avance debe ser un número válido (0-100)' });
+        }
+        normalizedProgress = Math.max(0, Math.min(100, Math.round(parsed)));
+    }
 
     try {
-        await query('BEGIN');
+        const updatedTotal = await withTransaction(async (txQuery) => {
+            let totalProgress: number | undefined;
 
-        if (progress !== undefined) {
-            // Update Phase Progress
-            await query(
-                'UPDATE initiative_phases SET progress = $1 WHERE initiative_id = $2 AND phase_id = $3',
-                [progress, id, phaseId]
-            );
+            if (normalizedProgress !== undefined) {
+                await txQuery(
+                    'UPDATE initiative_phases SET progress = $1 WHERE initiative_id = $2 AND phase_id = $3',
+                    [normalizedProgress, id, phaseId]
+                );
 
-            // Recalculate Total Progress (Average of active phases)
-            await query(`
-                UPDATE initiatives 
-                SET progress = (
-                    SELECT ROUND(AVG(progress)) 
-                    FROM initiative_phases 
-                    WHERE initiative_id = $1 AND is_active = true
-                )
-                WHERE id = $1
-            `, [id]);
-        }
+                // Recalculate Total Progress (Average of active phases)
+                const initRes = await txQuery(`
+                    UPDATE initiatives 
+                    SET progress = (
+                        SELECT COALESCE(ROUND(AVG(COALESCE(progress, 0))), 0)
+                        FROM initiative_phases 
+                        WHERE initiative_id = $1 AND is_active = true
+                    )
+                    WHERE id = $1
+                    RETURNING progress
+                `, [id]);
+                totalProgress = initRes.rows[0]?.progress;
+            }
 
-        if (notes !== undefined) {
-            await query(
-                'UPDATE initiative_phases SET notes = $1 WHERE initiative_id = $2 AND phase_id = $3',
-                [notes, id, phaseId]
-            );
-        }
+            if (notes !== undefined) {
+                await txQuery(
+                    'UPDATE initiative_phases SET notes = $1 WHERE initiative_id = $2 AND phase_id = $3',
+                    [notes, id, phaseId]
+                );
+            }
 
-        await query('COMMIT');
-        
-        await logActivity((req as any).user?.id, 'Actualizó Fase de Iniciativa', id as string, {
-            entity_type: 'Iniciativa',
-            phase_id: phaseId
+            return totalProgress;
         });
 
-        res.json({ message: 'Phase updated' });
+        await logActivity((req as any).user?.id, 'Actualizó Fase de Iniciativa', id as string, {
+            entity_type: 'Iniciativa',
+            phase_id: phaseId,
+            ...(normalizedProgress !== undefined ? { progress: normalizedProgress } : {})
+        });
+
+        res.json({
+            message: 'Phase updated',
+            phase_progress: normalizedProgress,
+            progress: updatedTotal,
+        });
     } catch (err) {
-        await query('ROLLBACK');
         console.error(err);
         res.status(500).json({ error: 'Failed to update phase' });
     }
@@ -287,38 +295,32 @@ router.patch('/:id/reorder', authenticateToken, requireRole('editor'), async (re
     const { direction } = req.body; // 'up' or 'down'
 
     try {
-        await query('BEGIN');
+        await withTransaction(async (txQuery) => {
+            const currentRes = await txQuery('SELECT id, custom_order, year, business_area_id FROM initiatives WHERE id = $1', [id]);
+            if (currentRes.rows.length === 0) throw new Error('Initiative not found');
+            const current = currentRes.rows[0];
 
-        // Get current initiative
-        const currentRes = await query('SELECT id, custom_order, year, business_area_id FROM initiatives WHERE id = $1', [id]);
-        if (currentRes.rows.length === 0) throw new Error('Initiative not found');
-        const current = currentRes.rows[0];
+            let neighborRes;
+            if (direction === 'up') {
+                neighborRes = await txQuery(
+                    'SELECT id, custom_order FROM initiatives WHERE year = $1 AND business_area_id IS NOT DISTINCT FROM $2 AND custom_order < $3 ORDER BY custom_order DESC LIMIT 1',
+                    [current.year, current.business_area_id, current.custom_order]
+                );
+            } else {
+                neighborRes = await txQuery(
+                    'SELECT id, custom_order FROM initiatives WHERE year = $1 AND business_area_id IS NOT DISTINCT FROM $2 AND custom_order > $3 ORDER BY custom_order ASC LIMIT 1',
+                    [current.year, current.business_area_id, current.custom_order]
+                );
+            }
 
-        // Find neighbor within the same year and workspace
-        let neighborRes;
-        if (direction === 'up') {
-            neighborRes = await query(
-                'SELECT id, custom_order FROM initiatives WHERE year = $1 AND business_area_id IS NOT DISTINCT FROM $2 AND custom_order < $3 ORDER BY custom_order DESC LIMIT 1',
-                [current.year, current.business_area_id, current.custom_order]
-            );
-        } else {
-            neighborRes = await query(
-                'SELECT id, custom_order FROM initiatives WHERE year = $1 AND business_area_id IS NOT DISTINCT FROM $2 AND custom_order > $3 ORDER BY custom_order ASC LIMIT 1',
-                [current.year, current.business_area_id, current.custom_order]
-            );
-        }
-
-        if (neighborRes.rows.length > 0) {
-            const neighbor = neighborRes.rows[0];
-            // Swap orders
-            await query('UPDATE initiatives SET custom_order = $1 WHERE id = $2', [neighbor.custom_order, current.id]);
-            await query('UPDATE initiatives SET custom_order = $1 WHERE id = $2', [current.custom_order, neighbor.id]);
-        }
-
-        await query('COMMIT');
+            if (neighborRes.rows.length > 0) {
+                const neighbor = neighborRes.rows[0];
+                await txQuery('UPDATE initiatives SET custom_order = $1 WHERE id = $2', [neighbor.custom_order, current.id]);
+                await txQuery('UPDATE initiatives SET custom_order = $1 WHERE id = $2', [current.custom_order, neighbor.id]);
+            }
+        });
         res.json({ message: 'Order updated' });
     } catch (err) {
-        await query('ROLLBACK');
         console.error(err);
         res.status(500).json({ error: 'Failed to reorder' });
     }
@@ -326,27 +328,23 @@ router.patch('/:id/reorder', authenticateToken, requireRole('editor'), async (re
 
 // PATCH /api/initiatives/reorder-all
 router.patch('/reorder-all', authenticateToken, requireRole('editor'), async (req: Request, res: Response) => {
-    const { initiativeIds } = req.body; // Array of IDs in the new order
+    const { initiativeIds } = req.body;
 
     if (!Array.isArray(initiativeIds)) {
         return res.status(400).json({ error: 'initiativeIds must be an array' });
     }
 
     try {
-        await query('BEGIN');
-
-        // Update each initiative's custom_order based on its position in the array
-        for (let i = 0; i < initiativeIds.length; i++) {
-            await query(
-                'UPDATE initiatives SET custom_order = $1 WHERE id = $2',
-                [i + 1, initiativeIds[i]]
-            );
-        }
-
-        await query('COMMIT');
+        await withTransaction(async (txQuery) => {
+            for (let i = 0; i < initiativeIds.length; i++) {
+                await txQuery(
+                    'UPDATE initiatives SET custom_order = $1 WHERE id = $2',
+                    [i + 1, initiativeIds[i]]
+                );
+            }
+        });
         res.json({ message: 'All initiatives reordered' });
     } catch (err) {
-        await query('ROLLBACK');
         console.error(err);
         res.status(500).json({ error: 'Failed to reorder all initiatives' });
     }
@@ -356,25 +354,20 @@ router.patch('/reorder-all', authenticateToken, requireRole('editor'), async (re
 router.delete('/:id', authenticateToken, requireRole('editor'), async (req: Request, res: Response) => {
     const { id } = req.params;
     try {
-        await query('BEGIN');
+        await withTransaction(async (txQuery) => {
+            await txQuery('DELETE FROM weekly_progress WHERE initiative_id = $1', [id]);
+            await txQuery('DELETE FROM initiative_technologies WHERE initiative_id = $1', [id]);
+            await txQuery('DELETE FROM initiative_phases WHERE initiative_id = $1', [id]);
+            await txQuery('DELETE FROM initiative_milestones WHERE initiative_id = $1', [id]);
+            await txQuery('DELETE FROM initiatives WHERE id = $1', [id]);
+        });
 
-        // Manual Cascade Delete (just in case FKs are not set with CASCADE)
-        await query('DELETE FROM weekly_progress WHERE initiative_id = $1', [id]);
-        await query('DELETE FROM initiative_technologies WHERE initiative_id = $1', [id]);
-        await query('DELETE FROM initiative_phases WHERE initiative_id = $1', [id]); // If this table exists and is used
-        await query('DELETE FROM initiative_milestones WHERE initiative_id = $1', [id]);
-
-        await query('DELETE FROM initiatives WHERE id = $1', [id]);
-
-        await query('COMMIT');
-        
         await logActivity((req as any).user?.id, 'Eliminó Iniciativa', id as string, {
             entity_type: 'Iniciativa'
         });
 
         res.json({ message: 'Initiative deleted' });
     } catch (err) {
-        await query('ROLLBACK');
         console.error(err);
         res.status(500).json({ error: 'Failed to delete initiative' });
     }

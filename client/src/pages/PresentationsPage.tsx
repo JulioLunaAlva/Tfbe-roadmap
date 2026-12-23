@@ -10,6 +10,7 @@ import {
 import { clsx } from 'clsx';
 import API_URL from '../config/api';
 import { UserAvatar } from '../components/common/UserAvatar';
+import { PresentationsFoldersSkeleton, PresentationsFilesSkeleton } from '../components/common/SkeletonScreens';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -460,11 +461,7 @@ export const PresentationsPage = () => {
                 {/* Folder list */}
                 <div className="flex-1 overflow-y-auto py-2">
                     {loadingFolders ? (
-                        <div className="flex flex-col gap-2 p-3">
-                            {[1, 2, 3].map(i => (
-                                <div key={i} className="h-14 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
-                            ))}
-                        </div>
+                        <PresentationsFoldersSkeleton />
                     ) : folders.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-40 gap-2 px-4 text-center">
                             <FolderPlus size={28} className="text-gray-300 dark:text-gray-700" />
@@ -610,11 +607,7 @@ export const PresentationsPage = () => {
 
                             {/* Files grid */}
                             {loadingFiles ? (
-                                <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {[1, 2, 3, 4].map(i => (
-                                        <div key={i} className="h-48 rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
-                                    ))}
-                                </div>
+                                <PresentationsFilesSkeleton />
                             ) : filteredFiles.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
                                     <div className="w-16 h-16 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
