@@ -68,40 +68,40 @@ body {
 /* ─── Precision Shimmer Skeleton System (Light & Dark Mode) ─── */
 @keyframes tfbe-shimmer {
   0% {
-    background-position: 200% 0;
+    background-position: 100% 0;
   }
   100% {
-    background-position: -200% 0;
+    background-position: -100% 0;
   }
 }
 
 .skeleton-shimmer {
   position: relative;
   overflow: hidden;
-  background-color: #e6e8ec;
+  background-color: #e8eaee;
   background-image: linear-gradient(
     90deg,
-    #e6e8ec 0%,
-    #f3f4f6 38%,
-    #ffffff 50%,
-    #f3f4f6 62%,
-    #e6e8ec 100%
+    #e8eaee 0%,
+    #e8eaee 35%,
+    #f5f6f8 50%,
+    #e8eaee 65%,
+    #e8eaee 100%
   );
-  background-size: 250% 100%;
-  animation: tfbe-shimmer 1.75s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  background-size: 220% 100%;
+  animation: tfbe-shimmer 3s ease-in-out infinite;
 }
 
 .dark .skeleton-shimmer {
-  background-color: #1b222c;
+  background-color: #1a212b;
   background-image: linear-gradient(
     90deg,
-    #1b222c 0%,
-    #242e3d 38%,
-    #2e3a4d 50%,
-    #242e3d 62%,
-    #1b222c 100%
+    #1a212b 0%,
+    #1a212b 35%,
+    #252f3f 50%,
+    #1a212b 65%,
+    #1a212b 100%
   );
-  background-size: 250% 100%;
+  background-size: 220% 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {
